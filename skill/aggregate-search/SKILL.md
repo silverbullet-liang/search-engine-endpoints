@@ -5,7 +5,7 @@ description: 聚合多个搜索引擎的匿名接口，一次调用把网页、�
 
 # 聚合搜索
 
-把八家搜索引擎的**匿名可用接口**收敛成一次调用、一份统一 JSON。
+把九家搜索引擎的**匿名可用接口**收敛成一次调用、一份统一 JSON。
 
 不解析页面外观，只取结构化字段；单引擎失败不影响整体输出。
 
@@ -21,7 +21,7 @@ python3 scripts/search.py "猫" --kind image --limit 40
 # 一次跑 web + image + video + hot
 python3 scripts/search.py "量子计算" --kind bundle --out r.json
 
-# AI 回答（秘塔匿名 SSE）+ 引用条目
+# AI 回答：秘塔（SSE）+ 元宝（SSR）两家并列
 python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 ```
 
@@ -31,8 +31,8 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 
 | 维度 | 常见形态 | 本技能 |
 |---|---|---|
-| 鉴权 | 需要 API Key（Serper / Tavily / Bing API / 秘塔官方 API），按次计费 | 八家全是网页端匿名端点，**零密钥、零账号、零费用** |
-| 覆盖 | 通常只包一家引擎 | 八家、6 种模态（web/image/video/ai/suggest/hot），一次调用并发 |
+| 鉴权 | 需要 API Key（Serper / Tavily / Bing API / 秘塔官方 API），按次计费 | 九家全是网页端匿名端点，**零密钥、零账号、零费用** |
+| 覆盖 | 通常只包一家引擎 | 九家、6 种模态（web/image/video/ai/suggest/hot），一次调用并发 |
 | 失败处理 | 单源失败即整体失败，或返回空数组让你自己猜 | **fail-soft**：失败写进 `engines[].error`，其余引擎结果照常返回 |
 | 结果形态 | 各源字段各异，下游要为每个源写分支 | **统一 schema**，`rank / score / engine / engines / type` 恒在 |
 | 去重 | 多数只把多个数组拼起来 | URL 规范化（去 utm/spm/尾斜杠/锚点）+ **RRF 融合**，多引擎命中自动上浮 |
@@ -50,7 +50,7 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 
 ### 代价（它不适合什么）
 
-- **覆盖不等于全互联网**：只有这八家，百度/360/搜狗的网页结果页被验证码挡住，取不到；需要它们的结果请换其它方案。
+- **覆盖不等于全互联网**：只有这九家，百度/360/搜狗的网页结果页被验证码挡住，取不到；需要它们的结果请换其它方案。
 - **稳定性跟着对方前端走**：这些是网页端端点，随时可能改版失效。失效时 `engines[].error` 会如实报出，而不是静默返回空。
 - **有 IP 级限流**：秘塔匿名连续 6–8 次会 429；神马高频也可能触发风控。这是配额问题，不是代码问题。
 - **以中文语料为主**：神马、B站、抖音、秘塔都是中文场景，英文检索建议只用 `--engines bing`。
@@ -128,11 +128,13 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 |---|---|---|---|
 | web | `shenma` | `m.sm.cn/s/lite?q=&page=1..5` | 约 7–10 条/页 |
 | web | `bing` | `cn.bing.com/search?q=` | 10 条（仅第 1 页） |
+| web | `yuanbao` | `so.qq.com/isearch?query=&quick=1&page=1..6` | 19–35 条/页，6 页 |
 | image | `bing` | `cn.bing.com/images/async?q=&first=` | 25–35 条/批 |
 | image | `so360` | `image.so.com/j?q=&pn=` | 累积集合，100+ 条 |
 | video | `bilibili` | `api.bilibili.com/x/web-interface/search/type` | 47 条/页，上限 50 |
 | ai | `metaso` | `metaso.cn/api/search/chat`（SSE） | 1 条答案 |
-| suggest | `baidu` / `so360` / `bilibili` / `douyin` | 各家联想接口 | 10 条 |
+| ai | `yuanbao` | `so.qq.com/isearch?query=`（SSR + RSC flight） | 1 条答案 + 17 条引用 |
+| suggest | `baidu` / `so360` / `yuanbao` / `bilibili` / `douyin` | 各家联想接口 | 10 条 |
 | hot | `douyin` / `bilibili` / `shenma` | 各家榜单 | 48 / 10 / 30 条 |
 
 ## 已知失败与处理
@@ -145,6 +147,8 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 | `baidu` suggest 偶发失败 | 并发时被限 | 单独重试，或 `--engines so360,bilibili` |
 | 神马热搜返回 500 | 少传了 `request_sc`/`_chain`/`request_app`/`channel_name`/`q` | 脚本已用全参 |
 | 抖音联想返回 0 字节 | 缺 `Referer` | 脚本已带 |
+| `yuanbao` 答案为空 | 只用关键词查询（`量子计算`），AI 答案只对问句式（`量子计算是什么`）生成 | 换问句式，或读 `docs` 字段（网页结果照常有） |
+| `yuanbao` 联想乱码 | 响应是 GBK，且是 `jsonp_1(<数组>,-1)` | 脚本已按 gbk 解 + `raw_decode` 只取第一个值 |
 
 所有引擎都是 fail-soft：失败只在 `engines[].error` 里体现，不影响其它引擎的结果。
 
@@ -156,6 +160,8 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 - B站 `result` 混有 `type:"ketang"`（bvid 为空），已过滤
 - 抖音 `word_list` 实测 48–49 条，`position` 从 1 开始
 - 神马 `data-total` 是匹配总数，不等于本页条数
+- 元宝结果**不在 DOM 里**：DOM 是 `<template>` 占位，数据在 `self.__next_f.push([1,"…"])` 的 RSC flight 流；`28:T8738,` 的长度是十六进制字节数
+- 元宝命中词被 U+E40A/U+E40B 包裹；`base_info.url` 是内部文档 id，真链接在 `sup_url` / `h5_url`
 
 ## B站视频详情（二次请求）
 

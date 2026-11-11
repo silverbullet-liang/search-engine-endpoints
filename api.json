@@ -1,7 +1,7 @@
 {
   "name": "search-engine-endpoints",
   "description": "搜索引擎公开 HTTP 接口的实测清单，供程序与 LLM 直接消费。available=false 表示匿名不可用，reason 说明原因。",
-  "updated": "2026-10-31",
+  "updated": "2026-11-12",
   "environment": {
     "region": "中国大陆",
     "client": "curl 8.14.1 + Chrome 156 headless",
@@ -627,6 +627,96 @@
             "key": "必填",
             "type": "web"
           }
+        }
+      ]
+    },
+    {
+      "id": "yuanbao",
+      "name": "元宝搜索（腾讯）",
+      "docs": "yuanbao/",
+      "endpoints": [
+        {
+          "id": "yuanbao.search",
+          "purpose": "网页/AI 搜索（SSR）",
+          "available": true,
+          "method": "GET",
+          "url": "https://so.qq.com/isearch",
+          "params": {
+            "query": "关键词（必需，问句式才会生成 AI 答案）",
+            "quick": "1（快速模式，建议带）",
+            "page": "1–6（唯一有效分页参数）"
+          },
+          "batch": "每页约 19–35 条；page=10 返回空",
+          "returns": "text/html（Next.js SSR + RSC flight，数据在 self.__next_f.push 里）",
+          "fields": {
+            "answer": "base_info.longanswer（Markdown）",
+            "sources": "data.sup_list[]{sup_num,sup_title,sup_url,sup_source,sup_passage}",
+            "docs": "data.extend_docs.doc_list[]{content,h5_url,image,datetime,ext}",
+            "related": "data.extend_queries.query_list[]",
+            "steps": "data.steps.step[].answer_summary_exp",
+            "meta": "data.session_id / answer_id / fake_search_doccnt"
+          },
+          "caveats": [
+            "结果不在 DOM 里：DOM 是 <template> 占位，必须解 RSC flight 流",
+            "T 块长度是十六进制字节数（28:T8738, = 34616 字节）",
+            "命中词被 U+E40A/U+E40B 私用区字符包裹，需剥离",
+            "base_info.url 是内部文档 id，不是链接；真链接在 sup_url / h5_url",
+            "pn 参数无效（返回 0 字节）"
+          ]
+        },
+        {
+          "id": "yuanbao.answer",
+          "purpose": "AI 答案 + 引用",
+          "available": true,
+          "method": "GET",
+          "url": "https://so.qq.com/isearch",
+          "params": {
+            "query": "问句式查询",
+            "quick": "1"
+          },
+          "returns": "同 yuanbao.search，取 base_info.longanswer 与 data.sup_list",
+          "caveats": [
+            "仅问句式查询生成答案，关键词式查询无 longanswer",
+            "sup_num 与正文里的 [n] 一一对应"
+          ]
+        },
+        {
+          "id": "yuanbao.suggest",
+          "purpose": "输入联想",
+          "available": true,
+          "method": "GET",
+          "url": "https://sor.html5.qq.com/api/getsug",
+          "params": {
+            "type": "pc",
+            "pid": "aimode",
+            "pagename": "sgresult",
+            "key": "关键词",
+            "m": "jsonp 回调名（任意）"
+          },
+          "batch": "10 条",
+          "returns": "application/javascript（JSONP，GBK 编码）",
+          "fields": {
+            "[0]": "原 query",
+            "[1]": "建议词数组",
+            "[2]": "类型权重串",
+            "[6]": "{SessionId}"
+          },
+          "caveats": [
+            "响应是 GBK，按 UTF-8 解会全是乱码",
+            "整体是 jsonp_1(<数组>,-1)，末尾 ,-1 不是 JSON，必须 raw_decode 只解第一个值"
+          ]
+        },
+        {
+          "id": "yuanbao.internal_aimode",
+          "purpose": "内部业务接口（仅记录，未逆向）",
+          "available": false,
+          "method": "POST",
+          "url": "https://lizhiassistant.search.qq.com/browser_aimode/aimode/<action>",
+          "reason": "body 需 verify{salt,timestamp,sign} 签名（sign 约 122 hex，疑似 RSA），生成算法未公开于已下载的 chunk",
+          "caveats": [
+            "session_list_page 实测可匿名调用（返回空列表）",
+            "搜索本身走 /isearch 的 SSR 路径，用不上该签名"
+          ]
         }
       ]
     }

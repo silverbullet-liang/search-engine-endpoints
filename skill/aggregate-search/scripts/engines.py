@@ -9,8 +9,11 @@ import gzip
 import html
 import json
 import re
+import time
 import urllib.parse
 import urllib.request
+
+import yuanbao
 
 DESKTOP = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
            "(KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36")
@@ -329,6 +332,94 @@ def metaso_citations(result_id, timeout=20, **kw):
     return out
 
 
+# ---------------------------------------------------------------- 元宝（腾讯）
+
+YUANBAO_UA = DESKTOP
+
+
+def _yuanbao_fetch(query, page=1, timeout=25):
+    url = ("https://so.qq.com/isearch?query=" + _q(query) + f"&quick=1&page={page}")
+    _, _, html = fetch(url, ua=YUANBAO_UA, headers={"Referer": "https://so.qq.com/"},
+                       timeout=timeout)
+    return yuanbao.parse(html)
+
+
+def yuanbao_web(query, pages=1, limit=50, timeout=25, **kw):
+    """元宝搜索的网页结果。纯 SSR，数据在 RSC flight 里，无签名无 Cookie。"""
+    out, seen = [], set()
+    for page in range(1, max(1, pages) + 1):
+        r = _yuanbao_fetch(query, page, timeout)
+        batch = r.get("docs") or []
+        if not batch:
+            break
+        for it in batch:
+            if it["url"] in seen:
+                continue
+            seen.add(it["url"])
+            out.append({
+                "title": it["title"],
+                "url": it["url"],
+                "snippet": it.get("snippet", ""),
+                "site": urllib.parse.urlparse(it["url"]).netloc,
+                "label": it.get("source", ""),
+                "date": it.get("date"),
+            })
+            if len(out) >= limit:
+                return out
+    return out
+
+
+def yuanbao_ai(query, timeout=30, **kw):
+    """元宝的 AI 答案：只对问句式查询生成，返回答案 + 引用来源。"""
+    r = _yuanbao_fetch(query, 1, timeout)
+    if not r.get("answer"):
+        return []
+    srcs = [{"num": s.get("num"), "title": s["title"], "url": s["url"],
+             "site": s.get("source", ""), "snippet": s.get("passage", ""),
+             "date": s.get("date")} for s in (r.get("sources") or [])]
+    return [{
+        "question": query,
+        "answer": r["answer"],
+        "thinking": r.get("thinking", ""),
+        "conversation": "https://so.qq.com/isearch?query=" + _q(query) + "&quick=1",
+        "resultId": (r.get("meta") or {}).get("answer_id"),
+        "citations": srcs,
+        "related": r.get("related") or [],
+        "meta": r.get("meta") or {},
+    }]
+
+
+def yuanbao_suggest(query, timeout=10, **kw):
+    """元宝联想。JSONP + GBK 编码，必须按 gbk 解，否则中文全乱。"""
+    m = "jsonp_" + str(int(time.time() * 1000))
+    url = ("https://sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult"
+           "&key=" + _q(query) + "&m=" + m)
+    req = urllib.request.Request(url, headers={"User-Agent": YUANBAO_UA,
+                                               "Referer": "https://so.qq.com/"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+    for enc in ("gbk", "gb18030", "utf-8"):
+        try:
+            text = raw.decode(enc)
+            break
+        except Exception:
+            continue
+    else:
+        return []
+    i = text.find("(")
+    if i < 0:
+        return []
+    try:
+        # 形如 jsonp_1([...],-1)：只解第一个 JSON 值，末尾的 ,-1 不是合法 JSON
+        data, _ = json.JSONDecoder().raw_decode(text, i + 1)
+    except Exception:
+        return []
+    words = data[1] if len(data) > 1 and isinstance(data[1], list) else []
+    if words and isinstance(words[0], list):
+        words = words[0]
+    return [{"text": w} for w in words if isinstance(w, str) and w.strip()]
+
+
 # ---------------------------------------------------------------- 联想
 
 def baidu_suggest(query, timeout=8, **kw):
@@ -438,11 +529,11 @@ def shenma_hot(query="", timeout=10, **kw):
 
 # ---------------------------------------------------------------- 注册表
 
-WEB = {"shenma": shenma_web, "bing": bing_web}
+WEB = {"shenma": shenma_web, "bing": bing_web, "yuanbao": yuanbao_web}
 IMAGE = {"bing": bing_images, "so360": so360_images}
 VIDEO = {"bilibili": bilibili_video}
-AI = {"metaso": metaso_ai}
-SUGGEST = {"baidu": baidu_suggest, "so360": so360_suggest,
+AI = {"metaso": metaso_ai, "yuanbao": yuanbao_ai}
+SUGGEST = {"baidu": baidu_suggest, "so360": so360_suggest, "yuanbao": yuanbao_suggest,
            "bilibili": bilibili_suggest, "douyin": douyin_suggest}
 HOT = {"douyin": douyin_hot, "bilibili": bilibili_hot, "shenma": shenma_hot}
 

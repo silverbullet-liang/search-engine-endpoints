@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>search-engine-endpoints · 八引擎搜索端点实测记录</title>
-<meta name="description" content="八家搜索引擎的逆向接口实测记录：Bing / 百度 / 360 / 搜狗 / 哔哩哔哩 / 抖音 / 神马 / 秘塔 AI。请求方式、请求头、参数语义、真实字段值与拒绝形态，附 api.json 与 llms.txt。非官方，仅文档，不含采集工具。">
+<title>search-engine-endpoints · 九引擎搜索端点实测记录</title>
+<meta name="description" content="九家搜索引擎的逆向接口实测记录：Bing / 百度 / 360 / 搜狗 / 哔哩哔哩 / 抖音 / 神马 / 秘塔 AI / 元宝搜索。请求方式、请求头、参数语义、真实字段值与拒绝形态，附 api.json 与 llms.txt。非官方，仅文档，不含采集工具。">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0b0c'/%3E%3Crect x='6' y='9' width='7' height='3' fill='%23e3b341'/%3E%3Crect x='6' y='15' width='14' height='3' fill='%23e6e6e3'/%3E%3Crect x='6' y='21' width='10' height='3' fill='%238f8f97'/%3E%3C/svg%3E">
 <style>
@@ -207,7 +207,7 @@ footer a{border-bottom-color:var(--line)}
         <rect x="6" y="15" width="14" height="3" fill="currentColor"/>
         <rect x="6" y="21" width="10" height="3" fill="currentColor" opacity=".45"/>
       </svg>
-      <div class="brand-t"><b>search-engine-endpoints</b><span>八引擎 · 29 端点实测</span></div>
+      <div class="brand-t"><b>search-engine-endpoints</b><span>九引擎 · 33 端点实测</span></div>
     </div>
     <div class="side-tools">
       <label class="search">
@@ -285,7 +285,10 @@ const NAV = [
     { id: "shenma-hot", label: "热搜 JSON", status: "ok" } ] },
   { group: "秘塔 AI", items: [
     { id: "metaso-api", label: "匿名搜索", status: "ok" },
-    { id: "metaso-ref", label: "引用条目", status: "ok" } ] }
+    { id: "metaso-ref", label: "引用条目", status: "ok" } ] },
+  { group: "元宝", items: [
+    { id: "yuanbao-search", label: "搜索 / AI 答案", status: "ok" },
+    { id: "yuanbao-suggest", label: "输入联想", status: "ok" } ] }
 ];
 
 const DOCS = {
@@ -293,9 +296,9 @@ const DOCS = {
 /* ============ 总览 ============ */
 overview: {
   group: "概览", label: "总览",
-  title: "八家搜索引擎的公开端点，实测一遍",
-  sub: "Bing / 百度 / 360 / 搜狗 的 Web、图片、联想端点，哔哩哔哩 / 抖音 / 神马 的搜索与榜单，秘塔 AI 的匿名流式接口：请求方式、请求头、真实字段值，以及拒绝响应长什么样。全部数据来自 2026-10-25 至 10-31 的匿名会话实测。",
-  meta: [{ l: "ok", t: "20 个可用端点" }, { l: "info", t: "29 个端点已登记" }, { l: "info", t: "2026-10-31 实测" }],
+  title: "九家搜索引擎的公开端点，实测一遍",
+  sub: "Bing / 百度 / 360 / 搜狗 的 Web、图片、联想端点，哔哩哔哩 / 抖音 / 神马 的搜索与榜单，秘塔 AI 的匿名流式接口，元宝搜索的 RSC flight 数据：请求方式、请求头、真实字段值，以及拒绝响应长什么样。全部数据来自 2026-10-25 至 10-31 的匿名会话实测。",
+  meta: [{ l: "ok", t: "23 个可用端点" }, { l: "info", t: "33 个端点已登记" }, { l: "info", t: "2026-10-31 实测" }],
   custom: `
   <div class="grid">
     <div class="card"><div class="n">Bing</div><div class="t">唯一可分页</div><div class="d">/images/async 支持 first 偏移，带会话 Cookie 可翻到第 N 条；Web 结果页只给首页 10 条。</div></div>
@@ -1208,12 +1211,12 @@ Content-Length: 0`,
   group: "概览", label: "给 AI 用",
   title: "怎么把这套东西喂给模型",
   sub: "三个交付物分别面向三种消费方式：人读、程序读、模型读。",
-  meta: [{ l: "ok", t: "20 个可用端点" }, { l: "info", t: "29 个端点已登记" }],
+  meta: [{ l: "ok", t: "23 个可用端点" }, { l: "info", t: "33 个端点已登记" }],
   custom: `
   <h2><span class="num">01</span> 三个交付物</h2>
   <div class="tw"><table>
     <tr><th>文件</th><th>给谁</th><th>怎么用</th></tr>
-    <tr><td><a href="https://silverbullet-liang.github.io/search-engine-endpoints/api.json" target="_blank" rel="noopener">api.json</a></td><td>程序 / Agent</td><td>8 引擎、29 端点的结构化清单：<code>available</code>、参数、字段类型、翻页方式、坑。<strong>可直接当 tool 目录读</strong></td></tr>
+    <tr><td><a href="https://silverbullet-liang.github.io/search-engine-endpoints/api.json" target="_blank" rel="noopener">api.json</a></td><td>程序 / Agent</td><td>9 引擎、33 端点的结构化清单：<code>available</code>、参数、字段类型、翻页方式、坑。<strong>可直接当 tool 目录读</strong></td></tr>
     <tr><td><a href="https://silverbullet-liang.github.io/search-engine-endpoints/llms.txt" target="_blank" rel="noopener">llms.txt</a></td><td>LLM 抓取入口</td><td>纯文本索引，50 行内说清「哪些能用、哪些不行、字段哪里会错」</td></tr>
     <tr><td>本页面</td><td>人</td><td>逐端点看参数、请求示例、返回示例</td></tr>
   </table></div>
@@ -1778,6 +1781,93 @@ Cookie: tid=<任意 UUID>`,
     "把 <code>display.refer_id</code> 与正文里的 <code>[n]</code> 对齐，才能把答案落到具体链接。"
   ],
   compliance: "同源匿名接口，<code>tid</code> 为本地随机 UUID；控制频率，遵守站点服务条款。"
+},
+
+
+"yuanbao-search": {
+  group: "元宝", label: "搜索 / AI 答案",
+  title: "搜索 · SSR + RSC flight",
+  sub: "元宝搜索是纯服务端渲染：<code>GET /isearch</code> 直接返回结果页。DOM 里只是 <code>&lt;template&gt;</code> 占位，真实数据在 Next.js 的 RSC flight 流里 —— 必须解 <code>self.__next_f.push([1,&quot;…&quot;])</code> 才有内容。",
+  status: { l: "ok", t: "匿名可用" },
+  method: "GET", url: "https://so.qq.com/isearch",
+  src: "yuanbao/README.md",
+  params: [["query", "是", "关键词；<b>问句式</b>查询才会生成 AI 答案"], ["quick", "否", "<code>1</code> 快速模式，建议带"], ["page", "否", "1–6 有效；<code>pn</code> 无效（返回 0 字节）"], ["sessiontime / sourceid / bddn / brnd", "否", "前端跳转链路参数，可省"]],
+  headers: `User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+# 不需要 Cookie，不需要签名`,
+  curl: `curl -sS 'https://so.qq.com/isearch?query=%E9%87%8F%E5%AD%90%E8%AE%A1%E7%AE%97%E6%98%AF%E4%BB%80%E4%B9%88&quick=1' \\
+  -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36' \\
+  -o yb.html`,
+  responseTag: "html（约 350–420 KB）",
+  response: `<!-- 页面里只有占位 -->
+<li class="js-result-card-data result-card-wrap" data-page="1">
+  <!--$?--><template id="B:1"></template><div class="min-h-[162px]"></div><!--/$-->
+</li>
+
+<!-- 真实数据在 script 里 -->
+&lt;script&gt;self.__next_f.push([1,"28:T8738,{\\"base_info\":{\\"classid\":\\"81208005\\",\\"longanswer\\":\\"量子计算是一种遵循量子力学规律…\\"}"])&lt;/script&gt;
+
+<!-- 拼接 + 反转义后得到 -->
+{"base_info": {...}, "data": {...}}`,
+  extra: `<div class="sect-h">字段</div><div class="tbl-wrap"><table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>base_info.longanswer</code></td><td><b>AI 答案正文，Markdown</b>（含加粗、列表、脚注角标）</td></tr>
+    <tr><td><code>base_info.title</code> / <code>url</code></td><td>生成时的改写标题 / <b>内部文档 id，不是链接</b></td></tr>
+    <tr><td><code>data.sup_list[]</code></td><td>引用来源 17 条：<code>sup_num</code>（角标号）/ <code>sup_title</code> / <code>sup_url</code> / <code>sup_source</code> / <code>sup_passage</code></td></tr>
+    <tr><td><code>data.extend_docs.doc_list[]</code></td><td>图文结果：<code>content</code> / <code>h5_url</code> / <code>image</code> / <code>datetime</code> / <code>ext</code></td></tr>
+    <tr><td><code>data.extend_queries.query_list[]</code></td><td>相关搜索 5 条</td></tr>
+    <tr><td><code>data.steps.step[]</code></td><td>推理步骤，<code>answer_summary_exp</code> 含 <code>&lt;highlight&gt;</code></td></tr>
+    <tr><td><code>data.session_id</code> / <code>answer_id</code></td><td>会话与答案 id</td></tr>
+    <tr><td><code>data.fake_search_doccnt</code></td><td>检索文档数（实测 20）</td></tr>
+  </table></div>
+  <div class="sect-h">解析要点</div>
+  <p class="muted">flight 里 <code>&lt;id&gt;:T&lt;hex_len&gt;,</code> 的长度是<b>十六进制字节数</b>（<code>28:T8738,</code> = 34616 字节）。拿到反转义后的文本，找 <code>{"base_info"</code> 起始位置，做括号配对（考虑字符串转义）即可得到完整 JSON。</p>`,
+  notes: [
+    "结果不在 DOM 里：选择器只能拿到 <code>&lt;template&gt;</code> 占位。",
+    "命中词被私用区字符包裹：<code>\ue40a量子计算\ue40b</code>（U+E40A/E40B），需剥离。",
+    "AI 答案只对<b>问句式</b>查询生成 —— <code>量子计算</code> 没有，<code>量子计算是什么</code> 才有。",
+    "关键词式查询走另一套结构：搜狗的结果对象（<code>title</code>+<code>url</code>+<code>dynAbstract</code>），层级不固定，需递归收集。",
+    "分页是<b>真分页</b>：page=1/2/3 结果重合 ≤2 条；page=10 返回空。"
+  ],
+  compliance: "匿名 GET，无 Cookie 与签名。控制频率，遵守站点服务条款；接口随前端改版可能失效。"
+},
+
+
+"yuanbao-suggest": {
+  group: "元宝", label: "输入联想",
+  title: "输入联想 · JSONP + GBK",
+  sub: "老式 JSONP 接口，两个坑叠在一起：响应是 <b>GBK</b> 编码，且整体是 <code>jsonp_1(&lt;数组&gt;,-1)</code> —— 末尾的 <code>,-1</code> 不是 JSON 的一部分。",
+  status: { l: "ok", t: "匿名可用" },
+  method: "GET", url: "https://sor.html5.qq.com/api/getsug",
+  src: "yuanbao/README.md",
+  params: [["type", "是", "<code>pc</code>"], ["pid", "是", "<code>aimode</code>"], ["pagename", "是", "<code>sgresult</code>"], ["key", "是", "关键词"], ["m", "是", "JSONP 回调名，任意字符串，服务端原样包回"]],
+  headers: `Referer: https://so.qq.com/`,
+  curl: `curl -sS 'https://sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult&key=%E9%87%8F%E5%AD%90&m=jsonp_1' \\
+  -H 'Referer: https://so.qq.com/' | iconv -f gbk -t utf-8`,
+  responseTag: "javascript（JSONP，424 B）",
+  response: `jsonp_1(["量子",
+  ["量子密信","量子资源网","量子战队","量子计算","量子纠缠","量子理论",
+   "量子领域是什么概念","量子特攻","量子宇宙","量子纠缠与心灵感应"],
+  ["0;3;0;0","1;15;0;0","2;3;0;0","3;3;0;0","4;15;0;0",
+   "5;27;0;0","6;27;0;0","7;27;0;0","8;27;0;0","9;27;0;0"],
+  ["","","","","","","","","",""],
+  ["0"],"","suglabId_1",
+  {"SessionId":"07beb7a0ab78e1d183a1355da32672e2"},-1)`,
+  extra: `<div class="sect-h">结构</div><div class="tbl-wrap"><table>
+    <tr><th>位置</th><th>内容</th></tr>
+    <tr><td><code>[0]</code></td><td>原 query</td></tr>
+    <tr><td><code>[1]</code></td><td><b>建议词数组</b>（10 条）</td></tr>
+    <tr><td><code>[2]</code></td><td>类型权重串，形如 <code>0;3;0;0</code></td></tr>
+    <tr><td><code>[3]</code></td><td>附加标记，多为空串</td></tr>
+    <tr><td><code>[6]</code></td><td><code>{SessionId}</code></td></tr>
+    <tr><td>末尾 <code>-1</code></td><td><b>不是 JSON</b>，解析时丢掉</td></tr>
+  </table></div>
+  <p class="muted">正确解法的关键一行：<code>data, _ = json.JSONDecoder().raw_decode(text, text.find("(")+1)</code> —— 只解第一个 JSON 值。</p>`,
+  notes: [
+    "响应是 <b>GBK</b>：按 UTF-8 解会得到 <code>Դ</code>、<code>ս</code> 这类乱码。",
+    "JSONP 里不止一个值：<code>jsonp_1(&lt;数组&gt;,-1)</code>，直接 <code>json.loads</code> 内部文本会报错。",
+    "回调名 <code>m</code> 任意，服务端原样包回，不需要与服务端协商。"
+  ],
+  compliance: "同站公开接口，匿名可调；控制频率即可。"
 }
 
 };

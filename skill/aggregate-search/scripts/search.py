@@ -64,7 +64,8 @@ def aggregate(kind, query, wanted, pages, limit, timeout, debug, citations, fres
                 except Exception as e:
                     it["citations_error"] = f"{type(e).__name__}: {e}"
 
-    if fresh:
+    # AI 答案按引擎并列保留：两家对同一问题的回答是不同的东西，不能合并
+    if fresh or kind == "ai":
         items = []
         for eid, its in per_engine.items():
             for n, it in enumerate(its, 1):
