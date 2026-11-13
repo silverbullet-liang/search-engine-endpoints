@@ -1,29 +1,31 @@
-# 抖音搜索
+# Douyin Search
 
-**联想与热榜不需要签名、不需要登录，直接返回完整 JSON。** 内容搜索需要登录态（返回 `status_code: 2483`），本文只记录其状态，不提供获取方式。
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-| 我要什么 | 调哪个 | 前提 | 返回 |
+**Suggestions and the trending list need no signature and no login — they return complete JSON.** Content search requires a login session (`status_code: 2483`); this document records that state only and does not describe how to obtain a session.
+
+| What you want | Endpoint | Prerequisite | Returns |
 |---|---|---|---|
-| 输入联想 | `/aweme/v1/web/search/sug/` | 无 | JSON，10 条，带高亮区间 |
-| 热搜榜 | `/aweme/v1/web/hot/search/list/` | 无 | JSON，49 条 + 热度值 |
-| 搜视频/用户 | `/aweme/v1/web/general/search/single/` | **需登录** | `2483 请先登录` |
+| Suggestions | `/aweme/v1/web/search/sug/` | none | JSON, 10 items with highlight ranges |
+| Trending | `/aweme/v1/web/hot/search/list/` | none | JSON, 49 items + heat values |
+| Video/user search | `/aweme/v1/web/general/search/single/` | **login required** | `2483 请先登录` |
 
 ---
 
-## 1 · 输入联想
+## 1 · Suggestions
 
-### 请求方式
+### Request
 
 ```http
 GET https://www.douyin.com/aweme/v1/web/search/sug/?keyword=<kw>&aid=6383
 ```
 
-| 参数 | 必填 | 说明 |
+| Param | Required | Notes |
 |---|---|---|
-| `keyword` | 是 | 已输入文本 |
-| `aid` | 是 | 应用 ID，网页端固定 `6383` |
+| `keyword` | yes | Text typed so far |
+| `aid` | yes | App id, fixed `6383` on web |
 
-### 请求头
+### Headers
 
 ```http
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
@@ -31,7 +33,7 @@ Referer: https://www.douyin.com/
 Accept: */*
 ```
 
-### 请求示例
+### Example
 
 ```bash
 curl -sS 'https://www.douyin.com/aweme/v1/web/search/sug/?keyword=test&aid=6383' \
@@ -48,7 +50,7 @@ r = requests.get("https://www.douyin.com/aweme/v1/web/search/sug/",
 words = [x["content"] for x in r.json()["sug_list"]]
 ```
 
-### 返回示例（真实响应裁剪）
+### Response (real, trimmed)
 
 ```json
 {
@@ -65,7 +67,7 @@ words = [x["content"] for x in r.json()["sug_list"]]
         "words_content": "testflight",
         "words_source": "sug"
       },
-      "extra_info": { "ctr_score": "0.009927", "deep_think": 0, "ecpm_score": 2.03, "…": "…”" }
+      "extra_info": { "ctr_score": "0.009927", "deep_think": 0, "ecpm_score": 2.03 }
     }
   ],
   "sug_virtual_list": [],
@@ -75,33 +77,33 @@ words = [x["content"] for x in r.json()["sug_list"]]
 }
 ```
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Notes |
 |---|---|---|
-| `status_code` | number | `0` = 成功 |
-| `sug_list` | array | 建议列表，固定 10 条 |
-| `sug_list[].content` | string | 建议词（纯文本，**直接用这个**） |
-| `sug_list[].pos` | array | 高亮区间 `[{begin, end}]`，对 `content` 的字符下标，左闭右开 |
-| `sug_list[].word_record` | object | 埋点记录（`group_id` / `words_content` / `words_source`），排序用，取词不需要 |
-| `sug_list[].extra_info` | object | 排序特征（ctr/ecpm/ecom 等 40+ 项），**不要用**，会随策略变化 |
+| `status_code` | number | `0` = success |
+| `sug_list` | array | Fixed at 10 items |
+| `sug_list[].content` | string | Suggestion, plain text (**use this**) |
+| `sug_list[].pos` | array | Highlight ranges `[{begin, end}]`, character offsets into `content`, half-open |
+| `sug_list[].word_record` | object | Tracking record (`group_id` / `words_content` / `words_source`) for ranking; not needed for extraction |
+| `sug_list[].extra_info` | object | Ranking features (ctr/ecpm/ecom, 40+ fields). **Do not use** — they change with strategy |
 
-`pos` 是「哪几个字与输入匹配」的唯一可靠来源 —— `content` 本身不含任何高亮标记，比自己猜前缀安全。
+`pos` is the only reliable source for "which characters matched the input" — `content` carries no markup at all, and `pos` is safer than guessing a prefix.
 
 ---
 
-## 2 · 热搜榜
+## 2 · Trending
 
-### 请求方式
+### Request
 
 ```http
 GET https://www.douyin.com/aweme/v1/web/hot/search/list/?aid=6383&detail_list=1
 ```
 
-| 参数 | 必填 | 说明 |
+| Param | Required | Notes |
 |---|---|---|
-| `aid` | 是 | `6383` |
-| `detail_list` | 否 | `1` 时返回完整字段（不加会缺 `word_list` 之外的明细） |
+| `aid` | yes | `6383` |
+| `detail_list` | no | `1` returns the full field set; without it, details beyond `word_list` are missing |
 
-### 请求示例
+### Example
 
 ```bash
 curl -sS 'https://www.douyin.com/aweme/v1/web/hot/search/list/?aid=6383&detail_list=1' \
@@ -109,7 +111,7 @@ curl -sS 'https://www.douyin.com/aweme/v1/web/hot/search/list/?aid=6383&detail_l
   -e 'https://www.douyin.com/'
 ```
 
-### 返回示例（真实响应裁剪）
+### Response (real, trimmed)
 
 ```json
 {
@@ -144,57 +146,57 @@ curl -sS 'https://www.douyin.com/aweme/v1/web/hot/search/list/?aid=6383&detail_l
 }
 ```
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Notes |
 |---|---|---|
-| `data.word_list` | array | 榜单，本样本 **49 条**（不是整 50） |
-| `word` | string | 热搜词 |
-| `position` | number | 排名，**从 1 开始** |
-| `hot_value` | number | 热度值（整数，如 11362235），用于排序或展示 |
-| `sentence_id` | number | 话题 ID |
-| `event_time` | number | Unix 秒 |
-| `label` / `word_type` / `sentence_tag` | number | 类型/标签编码（3 = 热，1 = 新），语义未公开 |
-| `video_count` / `discuss_video_count` / `article_detail_count` | number | 关联视频/讨论/文章数，可能为 0 或 1 |
-| `word_cover` | object | 封面图，`url_list[0]` 可直接用（签名的 CDN 链接，会过期） |
-| `hotlist_param` / `label_url` / `max_rank` / `is_n1` | — | 前端展示用，取榜单不需要 |
+| `data.word_list` | array | The list — **49 items** in the sample (not a round 50) |
+| `word` | string | Trending term |
+| `position` | number | Rank, **1-based** |
+| `hot_value` | number | Heat as an integer (e.g. 11362235), for sorting or display |
+| `sentence_id` | number | Topic id |
+| `event_time` | number | Unix seconds |
+| `label` / `word_type` / `sentence_tag` | number | Type/label codes (3 = hot, 1 = new); semantics undocumented |
+| `video_count` / `discuss_video_count` / `article_detail_count` | number | Related videos/discussions/articles, may be 0 or 1 |
+| `word_cover` | object | Cover image; `url_list[0]` is directly usable (signed CDN link, expires) |
+| `hotlist_param` / `label_url` / `max_rank` / `is_n1` | — | Front-end display only; not needed |
 
-排序已经按 `position` 排好，直接顺序遍历即可。
+The list is already sorted by `position` — iterate in order.
 
 ---
 
-## 3 · 内容搜索（需登录）
+## 3 · Content search (login required)
 
 ```http
 GET https://www.douyin.com/aweme/v1/web/general/search/single/?keyword=<kw>&aid=6383&…
 ```
 
-匿名调用返回 HTTP 200 + 127 字节：
+Anonymous calls return HTTP 200 with 127 bytes:
 
 ```json
 {"log_pb":{"impr_id":"2026103114485182B956C13336E654BD93"},"status_code":2483,"status_msg":"请先登录，再继续搜索吧"}
 ```
 
-- `status_code: 2483` = 需要登录态，不是参数错误，也不是签名问题。
-- 因此本仓库**没有**抖音视频搜索的结果字段记录 —— 拿不到就不写。
+- `status_code: 2483` means a login session is required — not a parameter error, not a signature problem.
+- Therefore this repository contains **no** result-field documentation for Douyin video search. If it cannot be obtained, it does not get written down.
 
 ---
 
-## 给 AI 用
+## For LLM use
 
 ```
-工具：抖音联想（无需登录）
+Tool: Douyin suggestions (no login)
 GET https://www.douyin.com/aweme/v1/web/search/sug/?keyword={kw}&aid=6383
-→ 取 sug_list[].content（10 条）
+→ take sug_list[].content (10 items)
 
-工具：抖音热搜（无需登录）
+Tool: Douyin trending (no login)
 GET https://www.douyin.com/aweme/v1/web/hot/search/list/?aid=6383&detail_list=1
-→ 取 data.word_list[]：word / position(1起) / hot_value(热度) / event_time(Unix秒)
-注意：本样本 49 条；word_cover.url_list[0] 是签名链接，会过期
+→ take data.word_list[]: word / position (1-based) / hot_value (heat) / event_time (Unix seconds)
+Note: 49 items in the sample; word_cover.url_list[0] is a signed link that expires
 ```
 
-机器可读版本见 [`api.json`](../api.json) 的 `douyin` 段。
+Machine-readable version: the `douyin` block in [`api.json`](../api.json).
 
-## 状态说明
+## Status
 
-- 联想与热搜 2026-10-31 匿名实测 `status_code: 0`，可直接用。
-- `www.douyin.com/robots.txt` 里列了 28 个具名爬虫（含 GPTBot、PerplexityBot、deepseekbot），**没有 `User-agent: *` 段**。
-- 内容搜索需登录，本仓库不涉及登录态获取。
+- Suggestions and trending both returned `status_code: 0` anonymously on 2026-10-31 and are directly usable.
+- `www.douyin.com/robots.txt` lists 28 named crawlers (including GPTBot, PerplexityBot, deepseekbot) and has **no `User-agent: *` section**.
+- Content search needs login; this repository does not cover obtaining a session.

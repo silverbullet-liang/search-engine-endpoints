@@ -11,6 +11,16 @@
     python3 search.py "量子" --kind suggest              # 联想（百度/360/B站/抖音）
     python3 search.py "量子计算" --kind bundle           # 一次跑 web+image+video+hot
     python3 search.py "猫" --kind image --engines bing,so360 --pages 2 --out r.json
+    python3 search.py --extract https://example.com     # 单页正文（AnySearch /v1/extract）
+
+引擎（2026-11-13）：
+    web      shenma / bing / yuanbao / anysearch / bocha*
+    image    bing / so360 / anysearch
+    video    bilibili          ai      metaso / yuanbao
+    suggest  baidu / so360 / yuanbao / bilibili / douyin
+    hot      douyin / bilibili / shenma
+    * bocha 需要 BOCHA_API_KEY，缺 key 时该引擎报错但不影响其它引擎
+    AnySearch 对中文查询自动跳过：匿名档的中文语料只有裁判文书与 DOI
 """
 import argparse
 import json
@@ -40,8 +50,9 @@ def run_one(engine_id, fn, query, kw):
 
 
 def aggregate(kind, query, wanted, pages, limit, timeout, debug, citations, fresh):
-    table = engines.KINDS[kind]
-    ids = wanted or list(table)
+    table = dict(engines.KINDS[kind])
+    table.update(engines.OPTIONAL.get(kind, {}))   # bocha 这类要凭据的，只在显式指定时启用
+    ids = wanted or list(engines.KINDS[kind])
     bad = [x for x in ids if x not in table]
     if bad:
         sys.exit(f"[{kind}] 未知引擎: {', '.join(bad)}；可用: {', '.join(table)}")
@@ -80,7 +91,7 @@ def aggregate(kind, query, wanted, pages, limit, timeout, debug, citations, fres
 
 def main():
     ap = argparse.ArgumentParser(description="AI 聚合搜索：多引擎并发 → 统一 JSON")
-    ap.add_argument("query", help="检索词")
+    ap.add_argument("query", nargs="?", default="", help="检索词（用 --extract 时可省略）")
     ap.add_argument("--kind", default="web",
                     choices=["web", "image", "video", "ai", "suggest", "hot", "bundle"],
                     help="检索类型，默认 web；bundle = web+image+video+hot 一次跑完")
@@ -93,7 +104,28 @@ def main():
     ap.add_argument("--pretty", action="store_true", help="缩进输出")
     ap.add_argument("--fresh", action="store_true", help="不跨引擎合并，按引擎原样返回")
     ap.add_argument("--debug", action="store_true", help="错误里附带堆栈")
+    ap.add_argument("--extract", default="", metavar="URL",
+                    help="改为抓取该 URL 的整页正文（AnySearch /v1/extract）")
     a = ap.parse_args()
+
+    if a.extract:
+        try:
+            d = engines.anysearch.extract(a.extract, timeout=max(20.0, a.timeout))
+        except Exception as e:
+            sys.exit(f"extract failed: {type(e).__name__}: {e}")
+        result = {"kind": "extract", "url": d.get("url") or a.extract,
+                  "title": d.get("title") or "", "content": d.get("content") or ""}
+        text = json.dumps(result, ensure_ascii=False, indent=2 if a.pretty else None)
+        if a.out:
+            with open(a.out, "w", encoding="utf-8") as f:
+                f.write(text)
+            print(f"{a.extract} → {len(result['content'])} 字符，已写入 {a.out}")
+        else:
+            print(text)
+        return
+
+    if not a.query:
+        sys.exit("缺少检索词（或用 --extract <url>）")
 
     wanted = [x.strip() for x in a.engines.split(",") if x.strip()]
     t0 = time.perf_counter()

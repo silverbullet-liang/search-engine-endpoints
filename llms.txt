@@ -1,63 +1,73 @@
 # search-engine-endpoints
 
-> 9 家搜索引擎公开 HTTP 接口的匿名实测清单：Bing / 百度 / 360 / 搜狗 / 神马 / 哔哩哔哩 / 抖音 / 秘塔 AI / 元宝搜索。逐条标注可用性、参数语义、字段类型与踩坑点，实测于 2026-10-31 ~ 11-12。
+> Field-tested anonymous map of public HTTP endpoints across 12 search platforms: Bing / Baidu / 360 / Sogou / Shenma (general), Bilibili / Douyin (vertical), Metaso AI / Yuanbao / AnySearch (AI), Bocha AI (keyed), QingSearch (unreachable). Verified 2026-10-25 ~ 2026-11-13.
 
-机器可读全量清单（JSON，9 引擎 / 33 端点 / 字段表 / 组合方案）：https://silverbullet-liang.github.io/search-engine-endpoints/api.json
+Machine-readable full list (JSON, 12 engines / 42 endpoints / field tables / recipes): https://silverbullet-liang.github.io/search-engine-endpoints/api.json
 
-## 匿名可直接用（无需登录、无需 Key）
+## Works anonymously (no login, no key)
 
-- [Bing 图片分页](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bing/image.md)：`GET https://cn.bing.com/images/async?q=<kw>&first=<1-based>`，35 条/批，`first` 可翻页，按 `md5` 去重
-- [Bing 图片/网页联想](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bing/suggest.md)：`/OSJSON.aspx?query=` 返回 OpenSearch JSON（12 条）
-- [Bing 相关查询](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bing/related-queries.md)：`/instantsearch/getquerylist?query=`，必须带 `Referer`，`Accept` 不能是 `application/json`
-- [B站 视频搜索](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bilibili/README.md)：`/x/web-interface/search/type?search_type=video&keyword=`，需先取 `buvid3` cookie，`page_size` 最大 50，`order=pubdate|click`
-- [B站 联想 / 热搜](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bilibili/README.md)：`s.search.bilibili.com/main/{suggest,hotword}`
-- [抖音 联想 / 热搜](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/douyin/README.md)：`/aweme/v1/web/search/sug/`、`/aweme/v1/web/hot/search/list/?detail_list=1`，均无需签名
-- [360 图片 JSON](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/360/image.md)：`image.so.com/j?q=&pn=`，单次 85–234 条、38 字段，`list` 是累积集合
-- [360 联想](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/360/suggest.md)：`sug.so.360.cn/suggest?word=`
-- [百度 联想](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/baidu/suggest.md)：`www.baidu.com/sugrec?prod=pc&wd=`（JSON）；`suggestion.baidu.com/su`（JSONP + GBK）
-- **[神马 极速版搜索](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/shenma/README.md)**：`GET https://m.sm.cn/s/lite?q=<kw>&page=<1..5>`，SSR HTML，无 WAF、无签名；`page` 是唯一有效翻页参数
-- **[神马 热搜 JSON](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/shenma/README.md)**：`GET https://api.m.sm.cn/rest?method=sc.news_top_list&format=json`
-- **[秘塔 AI 搜索](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/metaso/README.md)**：`POST https://metaso.cn/api/search/chat`，SSE 流；只需 `Cookie: tid=<任意 UUID>`，无需 Key 与登录
-- **[秘塔 引用条目](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/metaso/README.md)**：`POST https://metaso.cn/api/search-result`，body `{"resultId":"<上一步流的顶层 id>"}`，返回 30 字段 citations
-- **[元宝 搜索/AI 答案](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/yuanbao/README.md)**：`GET https://so.qq.com/isearch?query=<kw>&quick=1&page=<1..6>`，SSR + RSC flight；问句式查询返回 `base_info.longanswer`（Markdown）+ `data.sup_list[]`（17 条带角标来源）
-- **[元宝 联想](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/yuanbao/README.md)**：`GET https://sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult&key=<kw>&m=<cb>`，**GBK** 编码的 JSONP
+- [Bing image paging](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bing/README.md)：`GET https://cn.bing.com/images/async?q=<kw>&first=<1-based>`，35 per batch, `first` pages, dedupe by `md5`
+- [Bing suggestions](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bing/README.md)：`/OSJSON.aspx?query=` returns OpenSearch JSON (12 items)
+- [Bilibili video search](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bilibili/README.md)：`/x/web-interface/search/type?search_type=video&keyword=`，fetch `buvid3` first, `page_size` ≤50, `order=pubdate|click`
+- [Bilibili suggest / trending](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/bilibili/README.md)：`s.search.bilibili.com/main/{suggest,hotword}`
+- [Douyin suggest / trending](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/douyin/README.md)：`/aweme/v1/web/search/sug/`、`/aweme/v1/web/hot/search/list/?detail_list=1`，no signature
+- [360 image JSON](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/360/README.md)：`image.so.com/j?q=&pn=`，85–234 items per call, 38 fields, `list` is cumulative
+- [360 suggest](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/360/README.md)：`sug.so.360.cn/suggest?word=`
+- [Baidu suggest](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/baidu/README.md)：`www.baidu.com/sugrec?prod=pc&wd=`（JSON）
+- **[Shenma lite search](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/shenma/README.md)**：`GET https://m.sm.cn/s/lite?q=<kw>&page=<1..5>`，SSR HTML, no WAF, no signature
+- **[Metaso AI search](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/metaso/README.md)**：`POST https://metaso.cn/api/search/chat`，SSE；only needs `Cookie: tid=<any UUID>`
+- **[Yuanbao search / AI answer](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/yuanbao/README.md)**：`GET https://so.qq.com/isearch?query=<kw>&quick=1&page=<1..6>`，SSR + RSC flight
+- **[Yuanbao suggest](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/yuanbao/README.md)**：`sor.html5.qq.com/api/getsug?...key=<kw>&m=<cb>`，**GBK** JSONP
+- **[AnySearch web search](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/anysearch/README.md)**：`POST https://api.anysearch.com/v1/search`，body `{"query":…,"max_results":≤10,"zone":"cn|intl"}` — **English queries only**; Chinese queries fall into a court-judgment corpus
+- **[AnySearch page extract](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/anysearch/README.md)**：`POST https://api.anysearch.com/v1/extract`，body `{"url":…}` → `{title, content}`；failure is HTTP 422 with `error_code:"extract_failed"`
+- **[AnySearch vertical search](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/anysearch/README.md)**：same endpoint with `"tag"`；`GET /v1/sub-domains?domain=<d>` enumerates legal tags. `resource.image` → `content` is the direct image URL
+- **[AnySearch key registration](https://github.com/silverbullet-liang/search-engine-endpoints/blob/main/anysearch/README.md)**：`POST /v1/auth/email/register`，email only, plaintext key returned once (raises limits, adds no capability)
 
-## 需要前提条件
+## Requires a prerequisite
 
-- Bing 图片跨批翻页：需要一个浏览器会话的 Cookie（单批无 Cookie 也可）
-- B站视频搜索：先 `GET https://www.bilibili.com/` 取 `buvid3`，否则 412
-- Bing 网页搜索：只能稳定取第 1 页 10 条（`first` 对外部客户端无效，浏览器内有效）
-- 秘塔 AI 搜索：`tid` 可为本地随机 UUID；匿名有 IP 级频次上限，超限流内返回 `code:429`（HTTP 仍是 200）
+- Bing image paging across batches: one browser session cookie (single batch works without)
+- Bilibili video search: `GET https://www.bilibili.com/` for `buvid3` first, otherwise 412
+- Bing web search: page 1 only (10 items); `first` is ignored for outside clients
+- Metaso AI search: `tid` can be a local random UUID; per-IP anonymous quota, over-limit arrives as `code:429` inside a 200 stream
+- AnySearch: an API key raises limits only — the anonymous tier is documented by the vendor
 
-## 匿名不可用（附原因，避免重复试）
+## Not available anonymously (reason included, do not retry blind)
 
-| 端点 | 原因 |
+| Endpoint | Reason |
 |---|---|
-| 抖音内容搜索 | `status_code: 2483`「请先登录」 |
-| 百度网页搜索 | curl 302 → `wappass` 图形验证码（真实浏览器 200） |
-| 百度图片 `acjson` | `{"antiFlag":1,"message":"Forbid spider access"}` |
-| 360 网页搜索 | 302 → `qcaptcha` 验证码（浏览器同样） |
-| 搜狗 网页 / 图片 / 联想 | 302 `antispider` / `info:"forbid"` / 200 + 0 字节 |
-| 神马 普通 `/s?q=` | 阿里 `bixi` punish 壳，判定串含 `cloud_ip_bl`（云 IP 段黑名单），换 UA/内核无效 —— 改用 `/s/lite` |
-| 秘塔 官方 `/api/v1/search` | 需 API Key（`errCode 2005`）—— 改用网页端 `/api/search/chat` |
-| 元宝 内部 `/browser_aimode/aimode/query_new` | body 需 `verify{salt,timestamp,sign}` 签名（约 122 hex，疑似 RSA），算法未公开 —— 用不上，改走 `/isearch` |
+| Douyin content search | `status_code: 2483` "please log in first" |
+| Baidu web search | curl 302 → `wappass` CAPTCHA (real browser: 200) |
+| Baidu image `acjson` | `{"antiFlag":1,"message":"Forbid spider access"}` |
+| 360 web search | 302 → `qcaptcha` |
+| Sogou web / image / suggest | 302 `antispider` / `info:"forbid"` / 200 + 0 bytes |
+| Shenma `/s?q=` | Alibaba `bixi` punish shell, `cloud_ip_bl` — use `/s/lite` |
+| Metaso official `/api/v1/search` | API key required (`errCode 2005`) — use the web endpoints |
+| Yuanbao internal `query_new` | body needs `verify{salt,timestamp,sign}` (~122 hex, likely RSA), algorithm unpublished |
+| Bocha consumer site `/api/v1/question/msearch` | 401 `Invalid token` — login token required |
+| Bocha open API `/v1/web-search`, `/v1/agent-search` | 401 `Invalid API KEY` — paid key required |
+| Bocha `/v1/rerank` | 400 `Missing parameter model` → 404 `Invalid rerank model`; key-gated |
+| QingSearch `qingsearch.com` | **Host unreachable** — TCP 80/443/8080/8443/3000 all time out, no TLS handshake |
+| AnySearch Chinese-language queries | Not blocked, but degraded: the Chinese corpus returns court judgments / DOI records |
 
-## 字段准确性要点（最容易踩的）
+## Field accuracy notes (most common traps)
 
-- 抖音热搜 `data.word_list` 实测 **49 条**（不是整 50），`position` 从 1 开始，`hot_value` 是整数热度
-- B站 `duration` 是「分钟:秒」且**秒不补零**（`2398:14`、`189:9`），`pic` 是 `//` 开头的协议相对 URL
-- B站 `result` 混有 `type:"ketang"`（付费课堂），`bvid` 为空、`pubdate` 为 0，必须先过滤；标题含 `<em class="keyword">` 高亮（13/20 条）
-- 360 `list` 是**累积集合**，`pn=30` 的响应包含 `pn=0` 的全部；`rn` 被忽略；`"False"` 是字符串不是布尔
-- Bing 图片 `desc` 用 `U+E000`/`U+E001` 包裹高亮词；片段里没有 `<img>` 标签
-- 百度 `gsm` 等于 `pn` 的十六进制（30→`1e`、60→`3c`）
-- 神马 `api.m.sm.cn/rest` 顶层是 `{"0":{…},"1":{…}}` 的 **dict 不是数组**；极速版广告卡 `cpc-card` 混在结果里，链接是 `adclick?disguise_click_url=`
-- 元宝结果**不在 DOM 里**：DOM 是 `<template>` 占位，数据在 `self.__next_f.push([1,"…"])` 的 RSC flight 流里；`28:T8738,` 的长度是**十六进制字节数**
-- 元宝命中词被 U+E40A/U+E40B 私用区字符包裹；`base_info.url` 是内部文档 id 不是链接，真链接在 `sup_url`/`h5_url`
-- 元宝联想是 **GBK**，且整体为 `jsonp_1(<数组>,-1)` —— 末尾 `,-1` 不是 JSON，必须 `raw_decode` 只解第一个值
-- 秘塔 SSE 每帧是 `data:{…}`，正文在 `choices[0].delta.content`、思考链在 `delta.reasoning_content`；`search-result` 的 `display.refer_id` 才是正文 `[n]` 的对应关系
+- Douyin `word_list` is **49 items** in testing, `position` is 1-based, `hot_value` is integer heat
+- Bilibili `duration` is "minutes:seconds" with **unpadded** seconds (`2398:14`, `189:9`), `pic` is protocol-relative `//`
+- Bilibili `result` mixes `type:"ketang"` (paid courses, empty `bvid`, `pubdate` 0) — filter first; titles carry `<em class="keyword">`
+- 360 `list` is **cumulative** (`pn=30` includes everything from `pn=0`); `rn` ignored; `"False"` is a string
+- Bing image `desc` wraps highlights in `U+E000`/`U+E001`; the fragment contains no `<img>` tags
+- Baidu `gsm` is `pn` in hex (30→`1e`, 60→`3c`)
+- Shenma `api.m.sm.cn/rest` top level is a **dict** `{"0":{…}}`, not an array; lite results mix `cpc-card` ads
+- Yuanbao results are **not in the DOM** — the data lives in `self.__next_f.push([1,"…"])` flight text; `28:T8738,` is a **hex** byte length
+- Yuanbao wraps matched terms in U+E40A/U+E40B; `base_info.url` is an internal doc id, real links are `sup_url`/`h5_url`
+- Metaso SSE frames are `data:{…}`; body in `choices[0].delta.content`, thinking in `delta.reasoning_content`
+- AnySearch `max_results` is clamped to 10 silently (11 and 50 both return 10); business errors are HTTP 200 with `code:-1`, only extract failure is 4xx
+- AnySearch `zone` does not filter by region for Chinese queries — test the corpus, not the parameter
+- Bocha error envelopes differ per surface: Spring `{timestamp,status,error,message,path}` on the consumer site, `{code,message,log_id}` on the open API
 
-## 文档结构
+## Documentation structure
 
-- 交互式浏览：https://silverbullet-liang.github.io/search-engine-endpoints/
-- 每引擎一目录：`bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/`
-- 仓库：https://github.com/silverbullet-liang/search-engine-endpoints
+- Browse: https://silverbullet-liang.github.io/search-engine-endpoints/
+- One directory per engine: `bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/`
+- Every document in four languages: `README.md` (English), `.zh-CN.md`, `.zh-TW.md`, `.ja.md`
+- Repository: https://github.com/silverbullet-liang/search-engine-endpoints

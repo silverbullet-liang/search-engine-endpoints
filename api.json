@@ -1,7 +1,7 @@
 {
   "name": "search-engine-endpoints",
-  "description": "搜索引擎公开 HTTP 接口的实测清单，供程序与 LLM 直接消费。available=false 表示匿名不可用，reason 说明原因。",
-  "updated": "2026-11-12",
+  "description": "搜索引擎公开 HTTP 接口的实测清单，供程序与 LLM 直接消费。available=false 表示匿名不可用，reason 说明原因；endpoints 为空表示主机不可达、未取得任何接口。",
+  "updated": "2026-11-13",
   "environment": {
     "region": "中国大陆",
     "client": "curl 8.14.1 + Chrome 156 headless",
@@ -719,6 +719,236 @@
           ]
         }
       ]
+    },
+    {
+      "id": "anysearch",
+      "name": "AnySearch",
+      "docs": "anysearch/",
+      "note": "全匿名可用：搜索 / 正文提取 / 垂直标签枚举都不需要密钥。关键陷阱：索引按查询语言选择，中文查询落进中文语料库（匿名档下几乎全是裁判文书与 DOI），英文查询才拿到通用网页。",
+      "endpoints": [
+        {
+          "id": "anysearch.search",
+          "purpose": "通用网页搜索（匿名）",
+          "available": true,
+          "method": "POST",
+          "url": "https://api.anysearch.com/v1/search",
+          "params": {
+            "query": "必填",
+            "max_results": "1-10，超过 10 静默截断为 10",
+            "tag": "垂直标签，取值必须来自 /v1/sub-domains",
+            "params": "标签参数对象，必填键不可省略（不适用传空串）",
+            "zone": "cn 或 intl，其它值报错",
+            "language": "zh / en / ja"
+          },
+          "returns": "JSON 信封 {code,message,request_id,data:{results[],metadata}}",
+          "batch": "≤10",
+          "paging": "无分页参数，靠 query 细化或改 max_results",
+          "fields": {
+            "code": "0 成功，-1 失败（业务错误也是 HTTP 200）",
+            "data.results[].title": "标题",
+            "data.results[].url": "原文地址（可能为空串）",
+            "data.results[].snippet": "摘要",
+            "data.results[].content": "正文摘录，不是全文",
+            "data.metadata.total_results": "本次返回条数",
+            "data.metadata.search_time_ms": "服务端耗时"
+          },
+          "traps": [
+            "中文查询落在中文语料库，匿名档下被裁判文书与 zenodo DOI 占满；英文查询才进通用网页索引",
+            "zone=cn 与 zone=intl 对中文查询结果无差异",
+            "max_results=11 与 50 都只返回 10 条",
+            "tag 写 web/general/news 一律 Invalid tag"
+          ]
+        },
+        {
+          "id": "anysearch.extract",
+          "purpose": "整页正文提取（匿名）",
+          "available": true,
+          "method": "POST",
+          "url": "https://api.anysearch.com/v1/extract",
+          "params": {
+            "url": "必填"
+          },
+          "returns": "JSON {code,data:{url,title,content}}；失败 HTTP 422 + error_code=extract_failed",
+          "batch": "1",
+          "paging": null,
+          "fields": {
+            "data.title": "页面标题",
+            "data.content": "正文纯文本",
+            "error_code": "extract_failed 表示抓不到（含目标站不可达）"
+          },
+          "traps": [
+            "失败用 HTTP 422，是唯一不用 200 的业务错误",
+            "可用于第三方视角的可达性探测"
+          ]
+        },
+        {
+          "id": "anysearch.subdomains",
+          "purpose": "枚举垂直搜索域与标签",
+          "available": true,
+          "method": "GET",
+          "url": "https://api.anysearch.com/v1/sub-domains",
+          "params": {
+            "domain": "必填，最多 5 个（--domains 形式）"
+          },
+          "returns": "JSON，含 sub_domains[].{sub_domain,description,params}",
+          "batch": "1 域/次",
+          "paging": null,
+          "fields": {
+            "data.domains[].sub_domains[].sub_domain": "tag 的合法取值",
+            "params": "参数说明，required 为 true 的必须提交"
+          },
+          "traps": [
+            "domain=web / none 不是合法域，返回 Capabilities temporarily unavailable"
+          ]
+        },
+        {
+          "id": "anysearch.register",
+          "purpose": "邮箱注册换 API Key（可选，只提额度）",
+          "available": true,
+          "method": "POST",
+          "url": "https://api.anysearch.com/v1/auth/email/register",
+          "params": {
+            "email": "必填，即账号名"
+          },
+          "returns": "JSON，成功时含明文 key（只返回一次）",
+          "batch": "1",
+          "paging": null,
+          "fields": {
+            "key": "明文密钥，仅一次"
+          },
+          "traps": [
+            "key 只提高限流额度，不增加能力"
+          ]
+        },
+        {
+          "id": "anysearch.vertical",
+          "purpose": "垂直搜索（标签如 finance.quote / academic.paper / resource.image）",
+          "available": true,
+          "method": "POST",
+          "url": "https://api.anysearch.com/v1/search",
+          "params": {
+            "query": "必填",
+            "tag": "如 resource.image",
+            "params": "具体标签的必填键"
+          },
+          "returns": "同一信封；resource.image 的 content 是图片直链",
+          "batch": "≤10",
+          "paging": null,
+          "fields": {
+            "resource.image.content": "图片直链",
+            "resource.image.snippet": "尺寸·作者",
+            "finance.quote.title": "合约名与最新价"
+          },
+          "traps": [
+            "16 个域已实测枚举；图片结果相关性偏松，需按关键词复核"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bocha",
+      "name": "博查 AI 搜索",
+      "docs": "bocha/",
+      "note": "无匿名通道。消费站 /api/v1/* 需登录态 Bearer token，开放 API api.bochaai.com 需付费 key。以下端点全部 available=false，记录的是拒绝形态与契约形态。",
+      "endpoints": [
+        {
+          "id": "bocha.msearch",
+          "purpose": "消费站流式搜索（SSE，需登录 token）",
+          "available": false,
+          "method": "POST",
+          "url": "https://bocha.cn/api/v1/question/msearch",
+          "params": {
+            "rid": "query 参数，客户端生成的请求 id",
+            "query": "新问题",
+            "model": "空串表示未选智能体",
+            "botId": "空串表示未选"
+          },
+          "returns": "SSE，事件以 card_type 区分：search_question / search_tags / search_sources / search_images / search_videos / search_answer / search_follow / search_error，以 data:[DONE] 结束",
+          "batch": "流式",
+          "paging": null,
+          "fields": {
+            "card_type": "事件判别字段",
+            "arguments.messages.question_id": "问题 id",
+            "arguments.messages": "search_error 时为错误串"
+          },
+          "traps": [
+            "匿名 401 Invalid token",
+            "card_type 无 default 分支，未知类型被静默丢弃"
+          ]
+        },
+        {
+          "id": "bocha.web-search",
+          "purpose": "官方 Web Search API（需 key）",
+          "available": false,
+          "method": "POST",
+          "url": "https://api.bochaai.com/v1/web-search",
+          "params": {
+            "query": "必填，自然语言",
+            "freshness": "时间窗口，仅 oneYear 见于官方示例",
+            "summary": "布尔，补每条的模型摘要",
+            "count": "条数，官方示例 8，上限未验证"
+          },
+          "returns": "JSON {_type:SearchResponse,queryContext,webPages:{webSearchUrl,totalEstimatedMatches,value[]}}",
+          "batch": "count 指定",
+          "paging": null,
+          "fields": {
+            "webPages.value[].name": "标题",
+            "webPages.value[].url": "原文地址",
+            "webPages.value[].siteName": "站点名",
+            "webPages.value[].siteIcon": "favicon 地址",
+            "webPages.value[].snippet": "摘要",
+            "webPages.value[].summary": "模型摘要（summary=true 时）",
+            "webPages.value[].datePublished": "发布时间"
+          },
+          "traps": [
+            "无 key 返回 401 Invalid API KEY",
+            "信封对齐 Bing，解析器可复用"
+          ]
+        },
+        {
+          "id": "bocha.agent-search",
+          "purpose": "Agent Search API（需 key）",
+          "available": false,
+          "method": "POST",
+          "url": "https://api.bochaai.com/v1/agent-search",
+          "params": {
+            "query": "必填"
+          },
+          "returns": "401 Invalid API KEY（未匿名验证载荷）",
+          "batch": "—",
+          "paging": null,
+          "fields": {},
+          "traps": [
+            "与 web-search 同样受 key 保护"
+          ]
+        },
+        {
+          "id": "bocha.rerank",
+          "purpose": "语义排序 API（需 key，模型名未知）",
+          "available": false,
+          "method": "POST",
+          "url": "https://api.bochaai.com/v1/rerank",
+          "params": {
+            "model": "必填，页面提及 bocha-semantic-reranker 但被服务端拒绝",
+            "query": "必填",
+            "documents": "必填"
+          },
+          "returns": "400 Missing parameter model → 带模型名则 404 Invalid rerank model",
+          "batch": "—",
+          "paging": null,
+          "fields": {},
+          "traps": [
+            "参数校验先于密钥校验，可据此区分格式错误与未认证"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "qingsearch",
+      "name": "轻搜 QingSearch",
+      "docs": "qingsearch/",
+      "note": "未取得任何接口：主机 207.56.162.56（AS54801 Zillion Network，香港）从中国大陆出口 TCP 80/443/8080/8443/3000 全部超时，TLS 无握手，第三方抓取服务同样失败。endpoints 为空是结论，不是遗漏。",
+      "endpoints": []
     }
   ],
   "recipes": [

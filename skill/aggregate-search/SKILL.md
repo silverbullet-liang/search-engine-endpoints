@@ -1,11 +1,11 @@
 ---
 name: aggregate-search
-description: 聚合多个搜索引擎的匿名接口，一次调用把网页、图片、视频、热榜、联想、AI 回答全部拉齐并规整成统一 JSON。当用户说「搜一下 XX」「帮我查资料」「聚合搜索」「多个引擎一起搜」「找几张图片」「搜图」「查热点/热搜」「AI 搜一下这个概念」「把搜索结果整理成 JSON」，或需要给下游程序/模型提供结构化检索结果时触发。不适用于：需要登录态的搜索（微博/知乎登录后内容）、需要 API Key 的官方搜索 API（如秘塔 /api/v1/search）、纯站内搜索、需要真实浏览器的验证码页面。
+description: 聚合十一家搜索引擎的匿名接口，一次调用把网页、图片、视频、热榜、联想、AI 回答、单页正文全部拉齐并规整成统一 JSON。当用户说「搜一下 XX」「帮我查资料」「聚合搜索」「多个引擎一起搜」「找几张图片」「搜图」「查热点/热搜」「AI 搜一下这个概念」「把搜索结果整理成 JSON」「抓一下这个网页的正文」「读一下这个 URL 的内容」，或需要给下游程序/模型提供结构化检索结果时触发。不适用于：需要登录态的搜索（微博/知乎登录后内容）、需要付费 Key 且无匿名通道的搜索 API（如博查 open API、秘塔 /api/v1/search）、纯站内搜索、需要真实浏览器的验证码页面、主机本身不可达的站点。
 ---
 
 # 聚合搜索
 
-把九家搜索引擎的**匿名可用接口**收敛成一次调用、一份统一 JSON。
+把十一家搜索引擎的**匿名可达接口**收敛成一次调用、一份统一 JSON。
 
 不解析页面外观，只取结构化字段；单引擎失败不影响整体输出。
 
@@ -23,7 +23,15 @@ python3 scripts/search.py "量子计算" --kind bundle --out r.json
 
 # AI 回答：秘塔（SSE）+ 元宝（SSR）两家并列
 python3 scripts/search.py "什么是向量数据库" --kind ai --citations
+
+# 英文检索：Bing + AnySearch（中文引擎对英文查询基本无结果）
+python3 scripts/search.py "quantum computing" --engines bing,anysearch
+
+# 单页正文：给一个 URL，拿回 title + content
+python3 scripts/search.py --extract https://example.com --pretty
 ```
+
+> AnySearch 的索引跟着**查询语言**走。中文查询会自动跳过这个引擎（详见下方「代价」）。
 
 输出默认打到 stdout，`--out` 写文件，`--pretty` 缩进。
 
@@ -31,8 +39,8 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 
 | 维度 | 常见形态 | 本技能 |
 |---|---|---|
-| 鉴权 | 需要 API Key（Serper / Tavily / Bing API / 秘塔官方 API），按次计费 | 九家全是网页端匿名端点，**零密钥、零账号、零费用** |
-| 覆盖 | 通常只包一家引擎 | 九家、6 种模态（web/image/video/ai/suggest/hot），一次调用并发 |
+| 鉴权 | 需要 API Key（Serper / Tavily / Bing API / 秘塔官方 API），按次计费 | 十一家全是网页端匿名端点，**零密钥、零账号、零费用**；博查作为可选带 Key 引擎 |
+| 覆盖 | 通常只包一家引擎 | 11 个引擎、6 种模态（web/image/video/ai/suggest/hot）+ 单页正文，一次调用并发 |
 | 失败处理 | 单源失败即整体失败，或返回空数组让你自己猜 | **fail-soft**：失败写进 `engines[].error`，其余引擎结果照常返回 |
 | 结果形态 | 各源字段各异，下游要为每个源写分支 | **统一 schema**，`rank / score / engine / engines / type` 恒在 |
 | 去重 | 多数只把多个数组拼起来 | URL 规范化（去 utm/spm/尾斜杠/锚点）+ **RRF 融合**，多引擎命中自动上浮 |
@@ -50,10 +58,11 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 
 ### 代价（它不适合什么）
 
-- **覆盖不等于全互联网**：只有这九家，百度/360/搜狗的网页结果页被验证码挡住，取不到；需要它们的结果请换其它方案。
+- **覆盖不等于全互联网**：只有这十一家，百度/360/搜狗的网页结果页被验证码挡住，取不到；博查没有匿名通道（两个面都 401）；轻搜的主机从中国大陆出口完全不可达。
 - **稳定性跟着对方前端走**：这些是网页端端点，随时可能改版失效。失效时 `engines[].error` 会如实报出，而不是静默返回空。
 - **有 IP 级限流**：秘塔匿名连续 6–8 次会 429；神马高频也可能触发风控。这是配额问题，不是代码问题。
-- **以中文语料为主**：神马、B站、抖音、秘塔都是中文场景，英文检索建议只用 `--engines bing`。
+- **语料分语言**：神马、B站、抖音、秘塔、元宝是中文场景；英文检索用 `--engines bing,anysearch`。
+- **AnySearch 的中文语料不可用**：同一个端点，英文查询返回 IBM/Wikipedia/NIST，中文查询返回裁判文书与 DOI 记录，`zone` 参数不改变这一点。所以适配器对含中日韩字符的查询直接返回空 —— 不是故障，是设计。
 
 
 ## 参数
@@ -67,6 +76,7 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 | `--citations` | `ai` 类型额外拉取结构化引用（30 字段） |
 | `--fresh` | 不跨引擎合并，按引擎原样返回（排查用） |
 | `--timeout` | 单请求超时秒数，默认 15 |
+| `--extract URL` | 改为抓取该 URL 的整页正文（AnySearch `/v1/extract`），输出 `{url,title,content}` |
 
 ## 输出格式
 
@@ -129,8 +139,11 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 | web | `shenma` | `m.sm.cn/s/lite?q=&page=1..5` | 约 7–10 条/页 |
 | web | `bing` | `cn.bing.com/search?q=` | 10 条（仅第 1 页） |
 | web | `yuanbao` | `so.qq.com/isearch?query=&quick=1&page=1..6` | 19–35 条/页，6 页 |
+| web | `anysearch` | `api.anysearch.com/v1/search`（POST） | ≤10 条，**仅英文查询** |
+| web | `bocha`（可选） | `api.bochaai.com/v1/web-search`（Bearer） | `count` 条，需 `BOCHA_API_KEY` |
 | image | `bing` | `cn.bing.com/images/async?q=&first=` | 25–35 条/批 |
 | image | `so360` | `image.so.com/j?q=&pn=` | 累积集合，100+ 条 |
+| image | `anysearch` | `api.anysearch.com/v1/search`（`tag=resource.image`） | ≤10 条，`content` 是图片直链 |
 | video | `bilibili` | `api.bilibili.com/x/web-interface/search/type` | 47 条/页，上限 50 |
 | ai | `metaso` | `metaso.cn/api/search/chat`（SSE） | 1 条答案 |
 | ai | `yuanbao` | `so.qq.com/isearch?query=`（SSR + RSC flight） | 1 条答案 + 17 条引用 |
@@ -150,6 +163,9 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 | `yuanbao` 答案为空 | 只用关键词查询（`量子计算`），AI 答案只对问句式（`量子计算是什么`）生成 | 换问句式，或读 `docs` 字段（网页结果照常有） |
 | `yuanbao` 联想乱码 | 响应是 GBK，且是 `jsonp_1(<数组>,-1)` | 脚本已按 gbk 解 + `raw_decode` 只取第一个值 |
 
+| `anysearch` 返回 0 条（中文查询） | 匿名档的中文语料只有裁判文书与 DOI，相关性不可用 | 设计如此：适配器对含 CJK 的查询直接跳过；换 `bing` / `shenma` / `yuanbao` |
+| `bocha` 报 `BOCHA_API_KEY 未设置` | 博查两个面都要认证，没有匿名通道 | 去 open.bochaai.com 申请 key 并导出环境变量，否则不要把它放进 `--engines` |
+
 所有引擎都是 fail-soft：失败只在 `engines[].error` 里体现，不影响其它引擎的结果。
 
 ## 字段准确性提醒
@@ -158,6 +174,8 @@ python3 scripts/search.py "什么是向量数据库" --kind ai --citations
 - 神马广告卡（`cpc-card`）链接是 `adclick?disguise_click_url=`，已过滤
 - B站 `duration` 是「分:秒」且秒不补零（`2398:14`），本技能同时给 `duration_sec`
 - B站 `result` 混有 `type:"ketang"`（bvid 为空），已过滤
+- AnySearch 的 `max_results` 静默封顶 10（传 11 或 50 都回 10 条）；业务错误是 HTTP 200 + `code:-1`，只有 `/v1/extract` 失败用 422
+- AnySearch 图片结果的 `content` 是图片直链、`snippet` 是尺寸行，字段角色与网页搜索相反
 - 抖音 `word_list` 实测 48–49 条，`position` 从 1 开始
 - 神马 `data-total` 是匹配总数，不等于本页条数
 - 元宝结果**不在 DOM 里**：DOM 是 `<template>` 占位，数据在 `self.__next_f.push([1,"…"])` 的 RSC flight 流；`28:T8738,` 的长度是十六进制字节数

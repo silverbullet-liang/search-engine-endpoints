@@ -13,6 +13,7 @@ import time
 import urllib.parse
 import urllib.request
 
+import anysearch
 import yuanbao
 
 DESKTOP = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -529,8 +530,40 @@ def shenma_hot(query="", timeout=10, **kw):
 
 # ---------------------------------------------------------------- 注册表
 
-WEB = {"shenma": shenma_web, "bing": bing_web, "yuanbao": yuanbao_web}
-IMAGE = {"bing": bing_images, "so360": so360_images}
+def bocha_web(query, limit=8, timeout=20, **kw):
+    """博查官方 Web Search API。需要 BOCHA_API_KEY（open.bochaai.com 申请）。
+
+    两个面都要认证：消费站 /api/v1/* 要登录 token，开放 API 要付费 key。
+    没有 key 时直接抛错，由上层 fail-soft 记进 engines[].error，不影响其它引擎。
+    """
+    key = __import__("os").environ.get("BOCHA_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("BOCHA_API_KEY 未设置（open.bochaai.com 申请后导出）")
+    payload = json.dumps({"query": query, "count": max(1, min(int(limit or 8), 50)),
+                          "summary": True}, ensure_ascii=False).encode("utf-8")
+    _, _, body = fetch("https://api.bochaai.com/v1/web-search", data=payload, timeout=timeout,
+                       headers={"Authorization": f"Bearer {key}",
+                                "Content-Type": "application/json"})
+    data = json.loads(body)
+    out = []
+    for it in (data.get("webPages") or {}).get("value") or []:
+        url = (it.get("url") or "").strip()
+        if not url:
+            continue
+        out.append({
+            "title": strip_tags(it.get("name") or ""),
+            "url": url,
+            "snippet": it.get("snippet") or "",
+            "summary": it.get("summary") or "",
+            "date": it.get("datePublished"),
+            "site": it.get("siteName") or urllib.parse.urlparse(url).netloc,
+        })
+    return out[:limit] if limit else out
+
+
+WEB = {"shenma": shenma_web, "bing": bing_web, "yuanbao": yuanbao_web,
+       "anysearch": anysearch.web}
+IMAGE = {"bing": bing_images, "so360": so360_images, "anysearch": anysearch.images}
 VIDEO = {"bilibili": bilibili_video}
 AI = {"metaso": metaso_ai, "yuanbao": yuanbao_ai}
 SUGGEST = {"baidu": baidu_suggest, "so360": so360_suggest, "yuanbao": yuanbao_suggest,
@@ -539,3 +572,6 @@ HOT = {"douyin": douyin_hot, "bilibili": bilibili_hot, "shenma": shenma_hot}
 
 KINDS = {"web": WEB, "image": IMAGE, "video": VIDEO, "ai": AI,
          "suggest": SUGGEST, "hot": HOT}
+
+# 需要凭据或默认不该跑的引擎：只有显式 --engines 才启用
+OPTIONAL = {"web": {"bocha": bocha_web}}

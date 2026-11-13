@@ -1,38 +1,40 @@
-# 秘塔 AI 搜索（metaso.cn）
+# Metaso AI Search (metaso.cn)
 
-**结论：网页端匿名接口完全可用，不需要 API Key、不需要登录。**
-`POST /api/search/chat` 是网页版提问时发出的真实请求，返回 SSE 流（思考链 + 正文）；`POST /api/search-result` 拿引用条目（30 字段）；`GET /api/knowledge/detail/<id>` 拿网页全文。
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-唯一门槛是一个 Cookie：`tid=<任意 UUID>`。**自己生成一个 UUID 就能过**（实测：不带 `tid` 返回 429，带上随机 UUID 立即返回 50 KB 流）。
+**Conclusion: the web app's anonymous endpoints are fully usable — no API key, no login.**
+`POST /api/search/chat` is the real request the web app sends when you ask a question; it returns an SSE stream (reasoning + answer body). `POST /api/search-result` returns the citation records (30 fields). `GET /api/knowledge/detail/<id>` returns a page's full text.
 
-| 接口 | 前提 | 实测 |
+The only gate is one cookie: `tid=<any UUID>`. **Generate a UUID yourself and you are through** (observed: without `tid` the response is 429; with a random UUID a 50 KB stream arrives immediately).
+
+| Endpoint | Prerequisite | Observed |
 |---|---|---|
-| `POST /api/search/chat` | `Cookie: tid=<UUID>` | 200，SSE 流 50–90 KB |
-| `POST /api/search-result` | `Cookie: tid=<UUID>` | 200，59 KB JSON，6 条 citations |
-| `GET /api/knowledge/detail/<id>` | `Cookie: tid=<UUID>` | 200，2–3 KB JSON，网页正文 |
-| `GET /api/meta-config/by-key?configKey=outputTheme` | 无 | 200，1.1 KB |
-| `GET /api/search-template` | 无 | 200，6.8 KB |
-| `GET /api/my-info` | 登录 | 200 + `{"errCode":401,"errMsg":"需要登录"}` |
-| `POST /api/v1/search` | **官方 API Key** | 无 Key 返回 `{"errCode":2005,"errMsg":"API密钥无效"}` |
+| `POST /api/search/chat` | `Cookie: tid=<UUID>` | 200, SSE stream 50–90 KB |
+| `POST /api/search-result` | `Cookie: tid=<UUID>` | 200, 59 KB JSON, 6 citations |
+| `GET /api/knowledge/detail/<id>` | `Cookie: tid=<UUID>` | 200, 2–3 KB JSON, page text |
+| `GET /api/meta-config/by-key?configKey=outputTheme` | none | 200, 1.1 KB |
+| `GET /api/search-template` | none | 200, 6.8 KB |
+| `GET /api/my-info` | login | 200 + `{"errCode":401,"errMsg":"需要登录"}` |
+| `POST /api/v1/search` | **official API key** | without a key: `{"errCode":2005,"errMsg":"API密钥无效"}` |
 
-> 下面全部是**网页端匿名接口**，不是官方开放 API。
+> Everything below documents the **web app's anonymous endpoints**, not the official open API.
 
 ---
 
-## 1 · 发起搜索 `POST /api/search/chat`
+## 1 · Start a search `POST /api/search/chat`
 
-### 请求方式
+### Request
 
 ```http
 POST https://metaso.cn/api/search/chat
 Content-Type: application/json
 accept: text/event-stream
 metaso-pc: pc
-Cookie: tid=<任意 UUID>
+Cookie: tid=<any UUID>
 Referer: https://metaso.cn/
 ```
 
-### 请求示例
+### Example
 
 ```bash
 TID=$(python3 -c 'import uuid;print(uuid.uuid4())')
@@ -69,22 +71,22 @@ curl -sS -N -X POST 'https://metaso.cn/api/search/chat' \
   }'
 ```
 
-### 请求字段
+### Request fields
 
-| 字段 | 实测取值 | 说明 |
+| Field | Observed values | Notes |
 |---|---|---|
-| `model` | `fast_thinking` / `fast` / `ds` / `pro` | 网页默认 `fast_thinking`（带思考链）；四个值均被接受 |
-| `stream` | `true` | 必须 true 才拿到 SSE |
-| `messages[].content` | 问题文本 | 主体 |
-| `messages[].markdownContent` | 同 content | 前端渲染用 |
-| `messages[].id` / `key` / `conversationId` | `temp-<uuid>` 形式 | **前缀 `temp-` 是关键**，前端用它标记"尚未落库的本地会话" |
-| `messages[].filter` | `all` | 搜索范围过滤 |
-| `messages[].mode` / 顶层 `mode` | `detail` | `detail` 深度模式 |
-| `engineType` | `""` / `pdf` / `quanwang` | 空串为综合搜索；`pdf` 论文库、`quanwang` 全网（见 `/api/metaso-ai-config` 的 demos） |
-| `outputLanguage` | `中文` | 输出语言 |
-| `token` | 152 字符 base64 密文 | 网页端会带；**实测可省**，不带也能正常出结果 |
+| `model` | `fast_thinking` / `fast` / `ds` / `pro` | Web default is `fast_thinking` (with reasoning chain); all four are accepted |
+| `stream` | `true` | Must be true to get SSE |
+| `messages[].content` | Question text | The payload |
+| `messages[].markdownContent` | Same as content | For front-end rendering |
+| `messages[].id` / `key` / `conversationId` | `temp-<uuid>` form | **The `temp-` prefix is essential** — the front end uses it to mark a local, not-yet-persisted conversation |
+| `messages[].filter` | `all` | Search scope |
+| `messages[].mode` / top-level `mode` | `detail` | Deep mode |
+| `engineType` | `""` / `pdf` / `quanwang` | Empty string = combined; `pdf` = paper library, `quanwang` = whole web (see the demos in `/api/metaso-ai-config`) |
+| `outputLanguage` | `中文` | Output language |
+| `token` | 152-char base64 ciphertext | The web app sends it; **omitting works** — results still arrive |
 
-### 返回示例（真实，事件头几帧）
+### Response (real, first frames)
 
 ```
 data:{"data":{"id":"2116429832413700097"},"type":"conversation_init"}
@@ -99,38 +101,38 @@ data:{"created":1793431168,"model":"metaso-qa-with-agent","id":"01a190d3-e511-72
 
 data:{"created":1793431168,"model":"metaso-qa-with-agent","id":"01a190d3-…","choices":[{"delta":{"role":"assistant","reasoning_content":"搜索到15条结果。"},"index":0}],"object":"chat.completion.qa_with_agent"}
 
-data:{"created":1793431168,"model":"metaso-qa-with-agent","id":"01a190d3-…","choices":[{"delta":{"took":8.99364948272705,"role":"assistant",…},"index":0}],"object":"chat.completion.qa_with_agent"}
+data:{"created":1793431168,"model":"metaso-qa-with-agent","id":"01a190d3-…","choices":[{"delta":{"took":8.99364948272705,"role":"assistant"},"index":0}],"object":"chat.completion.qa_with_agent"}
 
 data:{"created":1793431168,"model":"metaso-qa-with-agent","id":"01a190d3-…","choices":[{"delta":{"role":"assistant","content":"**人工智能**（Artificial I"},"index":0}],"object":"chat.completion.qa_with_agent"}
 
 data:[DONE]
 ```
 
-### 事件表
+### Events
 
-| `type` / `object` | 载荷 | 说明 |
+| `type` / `object` | Payload | Notes |
 |---|---|---|
-| `conversation_init` | `data.id` | **会话 id**，可拼成 `https://metaso.cn/chat/<id>` |
-| `user_message_init` | `data.id` | 用户消息 id |
-| `response_message_init` | `data.id` | 回答消息 id |
-| `heartbeat` | `{type:"heartbeat"}` | 空转保活，频率约 1 条/2 秒 |
-| `chat.completion.qa_with_agent` | `choices[0].delta` | 主体。`delta` 内字段见下 |
-| `error` | `{msg,code,showToast,type}` | 出错，如 `{"msg":"Too Many Requests","code":429}` |
-| `[DONE]` | — | 流结束标记（无 `data:` 前缀之外的 JSON） |
+| `conversation_init` | `data.id` | **Conversation id**, forms `https://metaso.cn/chat/<id>` |
+| `user_message_init` | `data.id` | User message id |
+| `response_message_init` | `data.id` | Answer message id |
+| `heartbeat` | `{type:"heartbeat"}` | Keep-alive, roughly one every 2 s |
+| `chat.completion.qa_with_agent` | `choices[0].delta` | The body; see below |
+| `error` | `{msg,code,showToast,type}` | Failure, e.g. `{"msg":"Too Many Requests","code":429}` |
+| `[DONE]` | — | End of stream |
 
-`choices[0].delta` 逐帧出现的字段：
+Fields appearing frame by frame inside `choices[0].delta`:
 
-| 字段 | 含义 |
+| Field | Meaning |
 |---|---|
-| `role` | 固定 `assistant` |
-| `action` | `搜索` —— 正在检索 |
-| `reasoning_content` | 思考链增量（"搜索到 15 条结果"这类），拼接成完整推理过程 |
-| `took` | 本段耗时（秒，浮点） |
-| `content` | **正文增量**，Markdown 文本，逐帧拼接 |
+| `role` | Always `assistant` |
+| `action` | `搜索` — retrieval in progress |
+| `reasoning_content` | Reasoning increment ("found 15 results" etc.); concatenate for the full chain |
+| `took` | Time for this segment (seconds, float) |
+| `content` | **Answer body increment**, Markdown; concatenate frame by frame |
 
-> 顶部 `id`（`01a190d3-e511-7238-a7c5-f9a15ab88ff3`）就是下一步 `search-result` 需要的 `resultId`。
+> The top-level `id` (`01a190d3-e511-7238-a7c5-f9a15ab88ff3`) is the `resultId` the next step needs.
 
-### 解析代码
+### Parsing
 
 ```python
 import json, requests, uuid
@@ -178,11 +180,11 @@ def metaso(question, model="fast_thinking"):
 
 ---
 
-## 2 · 取引用条目 `POST /api/search-result`
+## 2 · Fetch citations `POST /api/search-result`
 
-上一步流里拿到的 `id` 就是 `resultId`。
+The `id` from the previous stream is the `resultId`.
 
-### 请求方式
+### Request
 
 ```http
 POST https://metaso.cn/api/search-result
@@ -192,7 +194,7 @@ Cookie: tid=<UUID>
 {"resultId":"01a190d3-e511-7238-a7c5-f9a15ab88ff3"}
 ```
 
-### 返回示例（真实，节选首条 citations）
+### Response (real, first citation trimmed)
 
 ```json
 {
@@ -212,58 +214,47 @@ Cookie: tid=<UUID>
         "institution": "GEP Research",
         "site": ["m.gepresearch.com", "gepresearch.com", "com"],
         "authority": 4,
-        "article_type": "行业分析报告",
-        "language": "ZH",
-        "type": "chunk",
-        "chunk_id": 7,
-        "engine": "meta",
-        "version": 4,
-        "rank_policy_score": 0.8135359454154968,
-        "rank_policy_adjustment": 0.0,
-        "display": { "refer_id": 1 },
-        "origin_ids": [1],
-        "ids": ["https://m.gepresearch.com/75/view-1108366-1.html"]
+        "article_type": "行业分析报告"
       }
-    ],
-    "not_citations": []
+    ]
   }
 }
 ```
 
-### 字段表（30 个，实测全量）
+### Fields (30, as observed in full)
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Notes |
 |---|---|---|
-| `id` / `file_uuid` | string | 文档 id，可用于 `knowledge/detail` |
-| `title` / `orig_title` / `orig_o_title` | string | 标题；`orig_*` 为未截断原文 |
-| `link` | string | 落地页 |
-| `snippet` | string | 命中片段（可能很长，是正文切片） |
-| `date` / `publish_date_str` | string | 展示日期 / ISO 日期 |
-| `publish_date` / `update_date` | int / string | 时间戳 / ISO 时间 |
-| `orig_date` | string | 原始发布日期 |
-| `author` / `author_ori` / `authors` / `authors_ori` | string / list | 作者，`*_ori` 为原文 |
-| `institution` | string | 机构 |
-| `site` | list | 域名拆分，如 `["m.gepresearch.com","gepresearch.com","com"]` |
-| `ids` | list | 同 `link` 的去重集合 |
-| `authority` | int | 权威度（实测 4） |
-| `article_type` | string | 文章类型（`行业分析报告` 等） |
+| `id` / `file_uuid` | string | Document id, usable with `knowledge/detail` |
+| `title` / `orig_title` / `orig_o_title` | string | Title; `orig_*` are untruncated originals |
+| `link` | string | Landing page |
+| `snippet` | string | Matched fragment (may be long — a slice of the body) |
+| `date` / `publish_date_str` | string | Display date / ISO date |
+| `publish_date` / `update_date` | int / string | Timestamp / ISO time |
+| `orig_date` | string | Original publication date |
+| `author` / `author_ori` / `authors` / `authors_ori` | string / list | Authors; `*_ori` are the originals |
+| `institution` | string | Institution |
+| `site` | list | Domain split, e.g. `["m.gepresearch.com","gepresearch.com","com"]` |
+| `ids` | list | Deduplicated set equivalent to `link` |
+| `authority` | int | Authority score (4 observed) |
+| `article_type` | string | Article type (`行业分析报告` etc.) |
 | `language` | string | `ZH` / `EN` |
-| `type` | string | `chunk` = 正文切片 |
-| `chunk_id` | int | 切片序号 |
-| `engine` | string | 来源引擎，`meta` 等 |
-| `version` | int | 文档版本 |
-| `rank_policy_score` | float | 排序打分 0–1 |
-| `rank_policy_adjustment` | float | 排序修正 |
-| `display.refer_id` | int | **正文里的角标编号**，与 `[1]` 对应 |
-| `origin_ids` | list | 引用编号集合 |
-| `agent_qa_meta` | object | 触发它的子查询 `{query, display, id}` |
-| `meta` | list | 附加元信息 |
+| `type` | string | `chunk` = body slice |
+| `chunk_id` | int | Slice index |
+| `engine` | string | Source engine, e.g. `meta` |
+| `version` | int | Document version |
+| `rank_policy_score` | float | Ranking score 0–1 |
+| `rank_policy_adjustment` | float | Ranking adjustment |
+| `display.refer_id` | int | **The footnote number used in the answer body**, matching `[1]` |
+| `origin_ids` | list | Set of citation numbers |
+| `agent_qa_meta` | object | The sub-query that produced it: `{query, display, id}` |
+| `meta` | list | Extra metadata |
 
-> `display.refer_id` 是把答案正文里的 `[n]` 标记映射回具体链接的关键字段。
+> `display.refer_id` is the key that maps an `[n]` marker in the answer back to a concrete link.
 
 ---
 
-## 3 · 网页全文 `GET /api/knowledge/detail/<id>`
+## 3 · Page full text `GET /api/knowledge/detail/<id>`
 
 ```http
 GET https://metaso.cn/api/knowledge/detail/8701568319464501249
@@ -274,48 +265,48 @@ Cookie: tid=<UUID>
 {"errCode":0,"errMsg":"success","data":{"id":"…","dirRootId":"…","name":"…","byUser":"…","description":"…"}}
 ```
 
-返回该文档的正文/描述，`data.id` 与 citations 的 `id` / `file_uuid` 对应。
+Returns the document's text/description; `data.id` corresponds to a citation's `id` / `file_uuid`.
 
 ---
 
-## 4 · URL 直接搜索（无需写代码）
+## 4 · Search via URL (no code required)
 
-网页端支持把问题直接放进 URL，服务端创建会话并跳转：
+The web app accepts the question straight in the URL; the server creates the conversation and redirects:
 
 ```
-https://metaso.cn/?q=<URL 编码的问题>
+https://metaso.cn/?q=<URL-encoded question>
 ```
 
-实测跳转到 `https://metaso.cn/chat/2116430779699875841`，页面直接给出完整答案。这条路径适合快速验证接口是否活着。
+Observed: redirects to `https://metaso.cn/chat/2116430779699875841` with the full answer rendered. Good for a quick liveness check of the endpoint.
 
 ---
 
-## 5 · 限流（重要）
+## 5 · Rate limiting (important)
 
-匿名调用有 **IP 级频次上限**。超限时 SSE 首帧仍是 `conversation_init`，随后立刻给出：
+Anonymous calls are capped **per IP**. When exceeded, the stream still opens with `conversation_init`, then immediately emits:
 
 ```
 data:{"msg":"Too Many Requests","code":429,"showToast":false,"type":"error"}
 data:[DONE]
 ```
 
-实测：连续 6–8 次搜索后触发；同一 IP 下**浏览器页面也一起被限**（不是客户端指纹判定）；等待 65 秒未恢复。判断方法：看流里是否出现 `"code":429`，不要只看 HTTP 状态码（**HTTP 一直是 200**）。
+Detection: look for `"code":429` inside the stream, never at the HTTP status (**it is always 200**).
 
-`search-result` 与 `knowledge/detail` 不受该限制影响（实测连续请求正常返回）。
+`search-result` and `knowledge/detail` are not affected by this cap (repeated requests returned normally in testing).
 
 ---
 
-## 6 · 与官方 API 的区别
+## 6 · How this differs from the official API
 
-| 项 | 网页端匿名接口 | 官方 API |
+| Aspect | Web anonymous endpoint | Official API |
 |---|---|---|
-| 地址 | `metaso.cn/api/search/chat` | `metaso.cn/api/v1/search` |
-| 鉴权 | `Cookie: tid=<UUID>` | `Authorization: Bearer <Key>` |
-| 返回 | SSE 流（思考链 + 正文 + 引用 id） | 一次性 JSON |
-| 费用 | 无 | 按官方计费 |
-| 稳定性 | 会随前端改版变化 | 有版本承诺 |
+| Address | `metaso.cn/api/search/chat` | `metaso.cn/api/v1/search` |
+| Auth | `Cookie: tid=<UUID>` | `Authorization: Bearer <Key>` |
+| Response | SSE stream (reasoning + body + citation ids) | One-shot JSON |
+| Cost | none | billed per official pricing |
+| Stability | changes with front-end releases | versioned commitment |
 
-无 Key 时官方端点真实响应：
+Real response from the official endpoint without a key:
 
 ```json
 {"errCode":2005,"errMsg":"API密钥无效"}
@@ -323,6 +314,6 @@ data:[DONE]
 
 ---
 
-## 免责声明
+## Disclaimer
 
-本文仅记录网页端公开可访问的 HTTP 端点与真实响应，用于互通与可访问性研究，不含抓取工具。请求中未使用任何账号凭证，`tid` 为本地随机 UUID。请控制请求频率（远低于人工使用强度），遵守目标站点服务条款。接口随时可能变更。
+This document records publicly accessible HTTP endpoints and real responses of the web app for interoperability and accessibility research; it contains no scraping tooling. No account credentials are used — `tid` is a locally generated random UUID. Keep request rates well below human usage, and respect the target site's terms of service. Endpoints may change at any time.

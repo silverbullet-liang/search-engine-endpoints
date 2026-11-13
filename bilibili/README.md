@@ -1,56 +1,58 @@
-# 哔哩哔哩搜索
+# Bilibili Search
 
-三个 JSON 接口，**全部不需要登录**。视频搜索只需先访问一次首页拿 `buvid3` cookie，之后可稳定分页。
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-| 我要什么 | 调哪个 | 前提 | 返回 |
+Three JSON endpoints, **none of them require login**. Video search needs one homepage visit to pick up a `buvid3` cookie; after that paging is stable.
+
+| What you want | Endpoint | Prerequisite | Returns |
 |---|---|---|---|
-| 搜视频 | `/x/web-interface/search/type` | 一次首页 cookie | JSON，20 条/页，最多 50 页 |
-| 输入联想 | `s.search.bilibili.com/main/suggest` | 无 | JSON，10 条，带高亮 |
-| 热搜榜 | `s.search.bilibili.com/main/hotword` | 无 | JSON，10 条 + 热度 |
+| Video search | `/x/web-interface/search/type` | one homepage cookie | JSON, 20 per page, up to 50 pages |
+| Suggestions | `s.search.bilibili.com/main/suggest` | none | JSON, 10 items, highlighted |
+| Trending | `s.search.bilibili.com/main/hotword` | none | JSON, 10 items + heat |
 
 ---
 
-## 1 · 视频搜索
+## 1 · Video search
 
-### 请求方式
+### Request
 
 ```http
 GET https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=<kw>&page=1&page_size=20
 ```
 
-| 参数 | 必填 | 实测 |
+| Param | Required | Observed |
 |---|---|---|
-| `search_type` | 是 | `video`（本页记录的类型） |
-| `keyword` | 是 | 关键词，URL 编码 |
-| `page` | 否 | 页码，1 起。`page=2` 实测生效 |
-| `page_size` | 否 | 每页条数。实测 `50` 生效（返回 50 条） |
-| `order` | 否 | 排序：`pubdate`（最新）、`click`（播放）实测生效；默认综合 |
-| `duration` | 否 | 时长筛选，`1` = 10 分钟以下，实测生效 |
+| `search_type` | yes | `video` (the only type recorded here) |
+| `keyword` | yes | URL-encoded |
+| `page` | no | 1-based. `page=2` verified working |
+| `page_size` | no | Per page. `50` verified (returns 50 items) |
+| `order` | no | `pubdate` (newest), `click` (views) verified; default is relevance |
+| `duration` | no | Length filter, `1` = under 10 minutes, verified |
 
-### 前提：一条首页 cookie
+### Prerequisite: one homepage cookie
 
-直接请求会返回 **412**。先访问一次首页拿到 `buvid3` 即可（这是正常浏览产生的会话 cookie，不是签名）：
+A direct request returns **412**. Visit the homepage once to obtain `buvid3` — this is a normal browsing session cookie, not a signature:
 
 ```bash
 curl -sS -c bili.jar -o /dev/null https://www.bilibili.com/
-grep buvid3 bili.jar        # 确认已拿到
+grep buvid3 bili.jar        # confirm it arrived
 ```
 
-### 请求头
+### Headers
 
 ```http
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
 Referer: https://search.bilibili.com/
-Cookie: （含 buvid3，来自上面那一步）
+Cookie: (contains buvid3 from the step above)
 ```
 
-### 请求示例
+### Example
 
 ```bash
-# 1) 取 cookie
+# 1) get the cookie
 curl -sS -c bili.jar -o /dev/null https://www.bilibili.com/
 
-# 2) 搜索
+# 2) search
 curl -sS -b bili.jar \
   -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36' \
   -e 'https://search.bilibili.com/' \
@@ -61,14 +63,14 @@ curl -sS -b bili.jar \
 import requests
 s = requests.Session()
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"}
-s.get("https://www.bilibili.com/", headers=UA, timeout=10)      # 拿 buvid3
+s.get("https://www.bilibili.com/", headers=UA, timeout=10)      # obtain buvid3
 r = s.get("https://api.bilibili.com/x/web-interface/search/type",
-          params={"search_type": "video", "keyword": "编程", "page": 1},
+          params={"search_type": "video", "keyword": "programming", "page": 1},
           headers={**UA, "Referer": "https://search.bilibili.com/"}, timeout=10)
 videos = [x for x in r.json()["data"]["result"] if x["type"] == "video"]
 ```
 
-### 返回示例（真实响应裁剪）
+### Response (real, trimmed)
 
 ```json
 {
@@ -106,40 +108,40 @@ videos = [x for x in r.json()["data"]["result"] if x["type"] == "video"]
 }
 ```
 
-### 字段（准确性重点）
+### Fields (accuracy matters here)
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Notes |
 |---|---|---|
-| `bvid` | string | BV 号。**构造链接优先用它**：`https://www.bilibili.com/video/{bvid}` |
-| `aid` | number | 旧 av 号。`arcurl` 里给的是 av 链接 |
-| `title` | string | **可能含 `<em class="keyword">` 高亮**（本样本 13/20 条），用于展示前必须清洗 |
-| `duration` | string | **「分钟:秒」且秒不补零**：`2398:14`、`189:9`、`57:0`。按 `:` 切两段算秒，不要 `datetime.strptime` |
-| `pubdate` | number | Unix 秒。`0` 表示无（课堂类） |
-| `pic` | string | **`//` 开头的协议相对 URL**（17/20 条），使用前补 `https:` |
-| `play` / `video_review` / `favorites` / `like` | number | 播放 / 弹幕 / 收藏 / 点赞 |
-| `mid` | number | UP 主 UID |
-| `description` | string | 简介，含 `\r\n`，长文本需截断 |
-| `tag` | string | 逗号分隔的标签串，不是数组 |
-| `typename` | string | 分区名 |
-| `is_union_video` | number | `0`/`1`，是否联合投稿（数字不是布尔） |
-| `badgepay` | bool | 是否付费内容 |
-| `numResults` / `numPages` | number | **看着像总数，实际封顶 1000 / 50 页**，不要当真实结果量 |
+| `bvid` | string | BV id. **Prefer it for links**: `https://www.bilibili.com/video/{bvid}` |
+| `aid` | number | Legacy av id. `arcurl` points at an av URL |
+| `title` | string | **May contain `<em class="keyword">` highlighting** (13/20 in the sample). Strip before display |
+| `duration` | string | **"minutes:seconds", seconds not zero-padded**: `2398:14`, `189:9`, `57:0`. Split on `:`, do not use `strptime` |
+| `pubdate` | number | Unix seconds. `0` means none (classroom items) |
+| `pic` | string | **Protocol-relative `//` URL** (17/20 in the sample). Prepend `https:` |
+| `play` / `video_review` / `favorites` / `like` | number | Views / danmaku / favorites / likes |
+| `mid` | number | Uploader UID |
+| `description` | string | Contains `\r\n`; truncate long text |
+| `tag` | string | Comma-separated tag string, **not an array** |
+| `typename` | string | Category name |
+| `is_union_video` | number | `0`/`1` — numeric, not boolean |
+| `badgepay` | bool | Paid content flag |
+| `numResults` / `numPages` | number | **Look like totals but are capped at 1000 / 50 pages.** Not the real result count |
 
-### 三个必须处理的坑
+### Three traps you must handle
 
-1. **`result` 是混合类型。** 里面会混进 `type: "ketang"`（付费课堂）的条目，它们 `bvid` 为空、`duration` 为空、`pubdate` 为 0、`arcurl` 指向 `/cheese/play/ss…`。**不过滤就会拿到空 BV 号**。
-2. **标题带 HTML 高亮。** `<em class="keyword">编程</em>` 直接渲染会显示标签，直接入库会污染数据。
-3. **时长不是标准时间。** `2398:14` 是「2398 分 14 秒」（合集视频，748 集），不是 23:98。
+1. **`result` is mixed-type.** Items with `type: "ketang"` (paid classroom) appear too — empty `bvid`, empty `duration`, `pubdate` 0, `arcurl` pointing at `/cheese/play/ss…`. **Filter them or you will collect empty BV ids.**
+2. **Titles carry HTML highlighting.** `<em class="keyword">` renders as literal tags and pollutes stored data.
+3. **Duration is not a normal time.** `2398:14` means "2398 minutes 14 seconds" (a 748-episode collection), not 23:98.
 
 ---
 
-## 2 · 搜索联想
+## 2 · Suggestions
 
 ```http
 GET https://s.search.bilibili.com/main/suggest?term=<kw>
 ```
 
-无需 cookie、无需 Referer。返回 10 条：
+No cookie, no Referer needed. Returns 10 items:
 
 ```json
 {
@@ -157,17 +159,17 @@ GET https://s.search.bilibili.com/main/suggest?term=<kw>
 }
 ```
 
-| 字段 | 说明 |
+| Field | Notes |
 |---|---|
-| `result.tag[].value` / `term` | 纯文本建议词（**用这个**） |
-| `result.tag[].name` | 带高亮的展示文本，`<em class="suggest_high_light">` 包裹匹配片段 |
-| `spid` | 建议来源编号，语义未公开 |
+| `result.tag[].value` / `term` | Plain-text suggestion (**use this**) |
+| `result.tag[].name` | Display text with `<em class="suggest_high_light">` around the match |
+| `spid` | Source code, semantics undocumented |
 
-`value` 已经去掉高亮，直接拿来用即可；只有在需要「高亮显示」时才解析 `name`。
+`value` is already stripped of markup — use it directly; only parse `name` when you need the highlight.
 
 ---
 
-## 3 · 热搜榜
+## 3 · Trending
 
 ```http
 GET https://s.search.bilibili.com/main/hotword
@@ -186,37 +188,37 @@ GET https://s.search.bilibili.com/main/hotword
 }
 ```
 
-| 字段 | 说明 |
+| Field | Notes |
 |---|---|
-| `keyword` / `show_name` | 热搜词（两者本样本相同） |
-| `hot_id` | 热词 ID，可用于跳转 |
-| `word_type` / `goto_type` | 类型编码（4 = 话题类），语义未公开 |
-| `icon` | 图标 URL，可能为空 |
-| `total_count` | 条数，本样本 10 |
+| `keyword` / `show_name` | Trending term (identical in the sample) |
+| `hot_id` | Term id, usable for navigation |
+| `word_type` / `goto_type` | Type codes (4 = topic), semantics undocumented |
+| `icon` | Icon URL, may be empty |
+| `total_count` | Item count, 10 in the sample |
 
-固定 10 条，无分页。
+Fixed at 10 items, no paging.
 
 ---
 
-## 给 AI 用
+## For LLM use
 
-直接把这段放进 system prompt，模型就知道怎么取数据：
+Drop this into a system prompt and the model knows how to fetch data:
 
 ```
-工具：B站视频搜索
-- 先 GET https://www.bilibili.com/ 拿 buvid3（一次即可）
+Tool: Bilibili video search
+- First GET https://www.bilibili.com/ to obtain buvid3 (once)
 - GET https://api.bilibili.com/x/web-interface/search/type
   ?search_type=video&keyword={kw}&page={1..50}&page_size={<=50}
-- 取 data.result[]，先过滤 type=="video"
-- 每条取：bvid(→ https://www.bilibili.com/video/{bvid})、title(去 <em> 标签)、
-  author、play、like、favorites、pubdate(Unix秒)、duration(分钟:秒)、pic(补 https:)
-- data.numResults 封顶 1000，不要当真实总数
+- Take data.result[], filter type=="video" first
+- Per item take: bvid (→ https://www.bilibili.com/video/{bvid}), title (strip <em>),
+  author, play, like, favorites, pubdate (Unix seconds), duration (minutes:seconds), pic (prepend https:)
+- data.numResults is capped at 1000; do not treat it as the real total
 ```
 
-机器可读版本见仓库根目录 [`api.json`](../api.json) 中的 `bilibili` 段。
+Machine-readable version: the `bilibili` block in [`api.json`](../api.json) at the repository root.
 
-## 状态说明
+## Status
 
-- 三个接口在 2026-10-31 匿名实测全部返回 `code: 0`，可直接使用。
-- `api.bilibili.com` 的 `robots.txt` 对 `*` 为 `Disallow: /`；`search.bilibili.com` 同。技术上可调用，取舍由使用者自行判断。
-- 请求频率建议保持人工节奏；没有做压力测试，也不建议做。
+- All three endpoints returned `code: 0` anonymously on 2026-10-31 and are directly usable.
+- `api.bilibili.com`'s `robots.txt` says `Disallow: /` for `*`; `search.bilibili.com` the same. Technically callable — the call is yours.
+- Keep request rates at a human pace. No stress testing was done, and none is recommended.

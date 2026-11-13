@@ -1,34 +1,35 @@
-# 神马搜索（m.sm.cn）
+# Shenma Search (m.sm.cn)
 
-**结论：有匿名可用入口，并且是官方极速版路径 —— 不是解析界面，是它自己的极速版页面。**
-普通 `GET /s?q=` 会被阿里 `bixi` 风控直接 `deny`（判定串里带 `cloud_ip_bl`，即云 IP 段黑名单），但同一站点下 **`/s/lite` 极速版走的是另一套后端，不做 WAF 拦截**。另外 `api.m.sm.cn/rest` 是一个 JSON 网关，用 `method=` 选接口，热搜榜可直接取结构化数据。
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-| 路径 | 实测 | 说明 |
+**Conclusion: an anonymous entry point exists, and it is the official lite path — not a scraped mirror but Shenma's own lightweight page.** The normal `GET /s?q=` is denied outright by Alibaba's `bixi` risk control (the verdict string contains `cloud_ip_bl`, i.e. a cloud-provider IP blocklist), but **`/s/lite` under the same site is served by a different backend and does no WAF filtering**. Separately, `api.m.sm.cn/rest` is a JSON gateway that selects an API with `method=`, so the trending list is available as structured data.
+
+| Path | Observed | Notes |
 |---|---|---|
-| `GET /s/lite?q=<kw>&page=1..5` | 200，约 500 KB | **可用**，极速版搜索结果页，服务端渲染，无 WAF |
-| `GET /s?q=<kw>` | 200，1073 B | 阿里 punish 页，`action=deny`，`cloud_ip_bl` |
-| `GET /s?q=<kw>&tomode=center` | 200，1073 B | 同上，被拦 |
-| `GET /s/lite?q=<kw>&pn=20` | 200 | 参数**无效**，结果与第 1 页相同 |
-| `GET /s/lite?q=<kw>&page=6` | 200，320 KB | 空壳页（只有 App 下载链），即上限 5 页 |
-| `GET api.m.sm.cn/rest?method=sc.news_top_list&format=json` | 200，23 KB JSON | **可用**，热搜榜 |
-| `GET api.m.sm.cn/rest?method=tools.nav&format=json` | 200，977 B JSON | **可用**，导航配置 |
-| `GET sugs.m.sm.cn/s?q=` | 200，1077 B | punish 页，联想子域被拦 |
+| `GET /s/lite?q=<kw>&page=1..5` | 200, ~500 KB | **Works**, lite result page, server-rendered, no WAF |
+| `GET /s?q=<kw>` | 200, 1073 B | Alibaba punish page, `action=deny`, `cloud_ip_bl` |
+| `GET /s?q=<kw>&tomode=center` | 200, 1073 B | Same, blocked |
+| `GET /s/lite?q=<kw>&pn=20` | 200 | Parameter **ignored**, same as page 1 |
+| `GET /s/lite?q=<kw>&page=6` | 200, 320 KB | Empty shell (only an app-download link); the cap is 5 pages |
+| `GET api.m.sm.cn/rest?method=sc.news_top_list&format=json` | 200, 23 KB JSON | **Works**, trending list |
+| `GET api.m.sm.cn/rest?method=tools.nav&format=json` | 200, 977 B JSON | **Works**, navigation config |
+| `GET sugs.m.sm.cn/s?q=` | 200, 1077 B | Punish page; the suggestion subdomain is blocked |
 
 ---
 
-## 1 · 极速版搜索 `GET /s/lite`
+## 1 · Lite search `GET /s/lite`
 
-### 请求方式
+### Request
 
 ```http
-GET https://m.sm.cn/s/lite?q=<关键词>&page=<1..5>
+GET https://m.sm.cn/s/lite?q=<keyword>&page=<1..5>
 User-Agent: Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36
 Referer: https://m.sm.cn/
 ```
 
-**不要求任何 Cookie 或签名。** 首次响应会下发 `sm_sid` / `sm_uuid` / `XSRF-TOKEN`，但后续请求不带也照常返回结果。
+**No cookie or signature required.** The first response sets `sm_sid` / `sm_uuid` / `XSRF-TOKEN`, but later requests work fine without them.
 
-### 请求示例
+### Example
 
 ```bash
 curl -sS 'https://m.sm.cn/s/lite?q=%E9%87%8F%E5%AD%90%E8%AE%A1%E7%AE%97&page=1' \
@@ -49,25 +50,25 @@ def shenma(kw, page=1):
     return total, h
 ```
 
-### 参数
+### Parameters
 
-| 参数 | 必需 | 实测行为 |
+| Param | Required | Observed |
 |---|---|---|
-| `q` | 是 | 关键词，UTF-8 URL 编码 |
-| `page` | 否 | **唯一有效的翻页参数**，1–5；`page=6` 起返回 320 KB 空壳 |
-| `pn` / `start` / `p` / `from+size` | — | 全部无效，返回第 1 页 |
+| `q` | yes | UTF-8 URL-encoded keyword |
+| `page` | no | **The only working paging parameter**, 1–5; `page=6` returns the 320 KB shell |
+| `pn` / `start` / `p` / `from+size` | — | All ignored, always page 1 |
 
-### 返回结构
+### Structure
 
-服务端渲染 HTML，结果容器带总数：
+Server-rendered HTML; the result container carries the match count:
 
 ```html
 <div id="results" class="c-theme-olympic" data-total="42">
 ```
 
-`data-total` 是**匹配结果总数**（实测 42、50 都出现过），受 5 页上限约束。
+`data-total` is the **total match count** (42 and 50 have both been observed), bounded by the 5-page cap.
 
-单条结果（Quark UI 组件，`qk-` 前缀）真实片段：
+A single result (Quark UI components, `qk-` prefix), real fragment:
 
 ```html
 <div class="qk-title qk-title-size-xl qk-title-clamp-2 ...">
@@ -90,19 +91,19 @@ def shenma(kw, page=1):
 <span class="qk-tag qk-tag-size-s qk-tag-color-primary ...">百科</span>
 ```
 
-### 字段表
+### Fields
 
-| 字段 | 位置 | 说明 |
+| Field | Location | Notes |
 |---|---|---|
-| `title` | `.qk-title-text.qk-font-bold` | 标题，命中词被 `<em>` 包裹，需剥离标签 |
-| `url` | 同节点内 `<a href>` | 落地页，多为 http(s) 外站 |
-| `snippet` | `.qk-paragraph-text` | 摘要，同样含 `<em>` 高亮 |
-| `source_type` | `.qk-tag` | 结果类型标签（`百科` 等） |
-| `site` | `.qk-source-item` | 站点名 |
-| `data-total` | `#results` | 匹配总数 |
-| `is_ad` | `class` 含 `cpc-card` / `cpc_img` | 广告位，链接是 `m.sm.cn/adclick?disguise_click_url=…`，**必须过滤** |
+| `title` | `.qk-title-text.qk-font-bold` | Title, matched terms wrapped in `<em>`; strip tags |
+| `url` | `<a href>` in the same node | Landing page, usually an external http(s) site |
+| `snippet` | `.qk-paragraph-text` | Snippet, also with `<em>` highlighting |
+| `source_type` | `.qk-tag` | Result-type label (`百科` etc.) |
+| `site` | `.qk-source-item` | Site name |
+| `data-total` | `#results` | Total match count |
+| `is_ad` | `class` containing `cpc-card` / `cpc_img` | Ad slot; link is `m.sm.cn/adclick?disguise_click_url=…` — **must be filtered** |
 
-### 提取代码
+### Extraction
 
 ```python
 import re, html
@@ -114,39 +115,39 @@ def strip(s):
     return html.unescape(re.sub(r'<[^>]+>', '', s)).strip()
 
 def parse(h):
-    ads = h.count('cpc-card')                      # 广告卡在结果容器里，需按块剔除
+    ads = h.count('cpc-card')                      # ad cards sit inside the result container, drop by block
     titles = [strip(x) for x in TITLE.findall(h)]
     links  = [u for u in LINK.findall(h) if 'm.sm.cn/adclick' not in u]
     return titles, links, ads
 ```
 
-### 陷阱
+### Traps
 
-1. **广告卡混在结果里**：`class="cpc-card cpc_img c-container"`，链接指向 `m.sm.cn/adclick?disguise_click_url=<大段密文>`。不过滤会污染结果集。
-2. **高亮标签**：标题与摘要里命中词被 `<em>` 包裹（与 Bing/B站同类），直接取文本会带标签。
-3. **`page` 之外的分页参数全是幻觉**：`pn`/`start`/`p` 传了也不翻页，且不报错，最容易被误判为"支持分页"。
-4. **5 页封顶**：`page≥6` 返回 320 KB 空壳（只含 App 下载引导），不是 404，要按 `qk-title-text` 计数判断。
-5. **普通 `/s?q=` 会被 WAF 拉黑**：判定串里 `cloud_ip_bl` 表示按云厂商 IP 段拒。换 UA、换浏览器内核、带完整 `sec-ch-ua` 都无效，这是 IP 层判定。
+1. **Ad cards are mixed into the results**: `class="cpc-card cpc_img c-container"`, link pointing at `m.sm.cn/adclick?disguise_click_url=<long ciphertext>`. Filter them or the result set is polluted.
+2. **Highlight tags**: matched terms in titles and snippets are wrapped in `<em>` (same as Bing and Bilibili); raw extraction carries the tags.
+3. **Paging parameters other than `page` are an illusion**: `pn`/`start`/`p` neither page nor error — the easiest thing to misread as "paging supported".
+4. **Hard 5-page cap**: `page>=6` returns a 320 KB shell (only app-download guidance), not a 404. Detect it by counting `qk-title-text`.
+5. **The normal `/s?q=` is WAF-blocklisted**: `cloud_ip_bl` in the verdict string means rejection by cloud-provider IP range. Changing UA, changing browser engine, sending a full `sec-ch-ua` — none help; the decision is at the IP layer.
 
 ---
 
-## 2 · 热搜榜 `GET api.m.sm.cn/rest`
+## 2 · Trending `GET api.m.sm.cn/rest`
 
-神马有一个 JSON 网关，`method` 参数选接口。**这是全站最好用的结构化接口**。
+Shenma has a JSON gateway where `method` selects the API. **This is the best structured endpoint on the whole site.**
 
-### 请求方式
+### Request
 
 ```http
 GET https://api.m.sm.cn/rest?method=sc.news_top_list&request_sc=news_top_list&format=json&_chain=default_chain&request_app=news_top_list&q=%E7%A5%9E%E9%A9%AC%E6%96%B0%E9%97%BB&channel_name=sm_hp&start=0&hit=10
 ```
 
-参数中只有 `method` / `format=json` / `start` / `hit` 影响结果，其余是前端自用的链路标记，**可省**：
+Only `method` / `format=json` / `start` / `hit` affect the response; the rest are front-end chain markers and **can be dropped**:
 
 ```bash
 curl -sS 'https://api.m.sm.cn/rest?method=sc.news_top_list&format=json&start=0&hit=10'
 ```
 
-### 返回示例（真实，首条）
+### Response (real, first item)
 
 ```json
 {
@@ -167,38 +168,38 @@ curl -sS 'https://api.m.sm.cn/rest?method=sc.news_top_list&format=json&start=0&h
 }
 ```
 
-### 字段表
+### Fields
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Notes |
 |---|---|---|
-| key | string | **数字字符串**，不是数组 —— 必须 `list(d.values())` |
-| `index` | int | 排名，从 1 开始 |
-| `query` | string | 检索词（可直接拼进 `/s/lite?q=`） |
-| `title` | string | 榜单展示标题 |
-| `news_title` | string | 关联新闻标题，可能比 `title` 长 |
-| `news_image` | string | 配图，`cdn.sm.cn` 直链 |
-| `weight` | string | 热度权重，"1000.0" 这类字符串化浮点 |
-| `id` | string | 条目 id，`new_85943` |
-| `event_type` | string | `general` 等分类 |
-| `hot_trend` | string | 涨幅标记，`"0"` 表示无 |
-| `order_lock` | string | 是否固定位次，`"1"` 锁定 |
+| key | string | **Numeric string, not an array** — use `list(d.values())` |
+| `index` | int | Rank, 1-based |
+| `query` | string | Query term (can be fed straight into `/s/lite?q=`) |
+| `title` | string | Display title on the list |
+| `news_title` | string | Related news headline, may be longer than `title` |
+| `news_image` | string | Image, direct `cdn.sm.cn` link |
+| `weight` | string | Heat weight, a stringified float like "1000.0" |
+| `id` | string | Item id, `new_85943` |
+| `event_type` | string | Category such as `general` |
+| `hot_trend` | string | Trend marker; `"0"` means none |
+| `order_lock` | string | Whether the position is pinned; `"1"` = pinned |
 
-> 注意：整份响应是 **dict 而非 list**，键名 "0"、"1"、"2"…；直接 `json.loads()` 后遍历会拿到键名。
+> Note: the whole response is a **dict, not a list**, keyed "0", "1", "2"… Iterating after `json.loads()` yields the keys.
 
-### 其它可用 method
+### Other usable methods
 
-| method | 返回 | 用途 |
+| method | Returns | Purpose |
 |---|---|---|
-| `sc.news_top_list` | 23 KB JSON | 热搜榜 |
-| `tools.nav` | 977 B JSON | 导航配置（含新闻/小说等子频道 `surl`） |
-| `policy.index` | 68 B JSON | 服务声明元信息 |
-| `search.web` / `web.search` | 0 B | 不存在，别试 |
+| `sc.news_top_list` | 23 KB JSON | Trending list |
+| `tools.nav` | 977 B JSON | Navigation config (sub-channel `surl`s for news/novels) |
+| `policy.index` | 68 B JSON | Service statement metadata |
+| `search.web` / `web.search` | 0 B | Do not exist; don't bother |
 
 ---
 
-## 3 · 为什么普通搜索页走不通
+## 3 · Why the normal search page fails
 
-`GET https://m.sm.cn/s?q=天气` 返回 1073 B 的 HTML，正文只有一个跳转按钮：
+`GET https://m.sm.cn/s?q=天气` returns 1073 B of HTML whose body is a single redirect button:
 
 ```html
 <a id="a-link"
@@ -207,16 +208,16 @@ curl -sS 'https://api.m.sm.cn/rest?method=sc.news_top_list&format=json&start=0&h
          &action=deny&origin=https%3A%2F%2Fm.sm.cn%3A443%2Fs"></a>
 ```
 
-`qrcode` 里的 `cloud_ip_bl` 就是判定原因：**云厂商 IP 段黑名单**。所以：
+`cloud_ip_bl` inside `qrcode` is the verdict: **cloud-provider IP range blocklist**. So:
 
-- 换 UA → 无效（判定在 UA 之前）
-- 换浏览器内核 → 无效（headless Chrome 同样被拒）
-- 加 `sec-ch-ua` 全套 → 无效
+- Change UA → no effect (the verdict precedes UA)
+- Change browser engine → no effect (headless Chrome is rejected too)
+- Send a full `sec-ch-ua` set → no effect
 
-这类拦截不是"伪装有破绽"，而是出口 IP 本身被标记。极速版路径之所以能过，是因为它由另一套后端（`Userver`）直接渲染，没有挂 WAF 规则。
+This is not a "disguise flaw", the egress IP itself is flagged. The lite path passes because it is rendered directly by a different backend (`Userver`) with no WAF rules attached.
 
 ---
 
-## 免责声明
+## Disclaimer
 
-本文仅记录公开可访问的 HTTP 端点与真实响应，用于互通与可访问性研究，不含任何抓取工具。所有请求均未绕过鉴权、未触碰账号数据；请求频率应远低于人工浏览水平，请遵守目标站点的服务条款与 robots 约定。接口可能随时变更，本文不构成任何可用性承诺。
+This document records publicly accessible HTTP endpoints and real responses for interoperability and accessibility research; it contains no scraping tooling. No request here bypasses authentication or touches account data. Keep request rates far below human browsing pace, and respect the target site's terms of service and robots conventions. Endpoints may change at any time; nothing here is a availability guarantee.

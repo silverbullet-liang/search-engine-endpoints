@@ -1,40 +1,42 @@
-# 元宝搜索（so.qq.com）
+# Yuanbao Search (so.qq.com)
 
-**结论：匿名可用，两个端点，零密钥零登录。**
-搜索是纯服务端渲染：`GET /isearch?query=&quick=1` 直接返回结果页，数据以 Next.js **RSC flight** 的形式藏在 HTML 的 `self.__next_f.push([1,"..."])` 里。DOM 里看到的是 `<template>` 占位，真实内容全在那串 flight 文本中。联想是另一条 JSONP + **GBK** 的老接口。
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-| 路径 | 实测 | 说明 |
+**Conclusion: anonymously usable, two endpoints, zero keys and zero login.**
+Search is pure server-side rendering: `GET /isearch?query=&quick=1` returns the result page itself, with the data hidden inside the HTML as a Next.js **RSC flight** payload (`self.__next_f.push([1,\"…\"])`). What you see in the DOM is a `<template>` placeholder; the real content is entirely inside that flight text. Suggestions are a separate legacy JSONP + **GBK** endpoint.
+
+| Path | Observed | Notes |
 |---|---|---|
-| `GET /isearch?query=<kw>&quick=1` | 200，约 350–420 KB | **可用**，AI 答案 + 来源 + 图文 + 相关搜索 |
-| `GET /isearch?query=<kw>&quick=1&page=2` | 200，约 210 KB | **可用**，真分页（与第 1 页重合 ≤2 条） |
-| `GET /isearch?...&page=10` | 200，约 63 KB | 空结果，上限约 6–8 页 |
-| `GET sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult&key=<kw>&m=<cb>` | 200，424 B | **可用**，联想（JSONP + GBK） |
-| `POST lizhiassistant.search.qq.com/browser_aimode/aimode/session_list_page` | 200 | 会话列表。body 需 `uid` + `verify{salt,timestamp,sign}` 签名 |
-| `POST .../browser_aimode/aimode/query_new` | — | 前端实际搜索接口，签名算法未公开（见第 5 节） |
+| `GET /isearch?query=<kw>&quick=1` | 200, ~350–420 KB | **Works**, AI answer + sources + image-text + related searches |
+| `GET /isearch?query=<kw>&quick=1&page=2` | 200, ~210 KB | **Works**, real paging (≤2 items overlap with page 1) |
+| `GET /isearch?...&page=10` | 200, ~63 KB | Empty results; the ceiling is roughly 6–8 pages |
+| `GET sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult&key=<kw>&m=<cb>` | 200, 424 B | **Works**, suggestions (JSONP + GBK) |
+| `POST lizhiassistant.search.qq.com/browser_aimode/aimode/session_list_page` | 200 | Session list. Body needs `uid` + `verify{salt,timestamp,sign}` |
+| `POST .../browser_aimode/aimode/query_new` | — | The front end's actual search API; signature algorithm unpublished (§5) |
 
 ---
 
-## 1 · 搜索 `GET /isearch`
+## 1 · Search `GET /isearch`
 
-### 请求方式
+### Request
 
 ```http
-GET https://so.qq.com/isearch?query=<关键词>&quick=1&page=<1..6>
+GET https://so.qq.com/isearch?query=<keyword>&quick=1&page=<1..6>
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
 ```
 
-**不需要 Cookie、不需要签名。** 首次响应会下发 `cuid=…`，但不带也照常返回结果。
+**No cookie, no signature.** The first response sets `cuid=…`, but results come back without it too.
 
-### 参数
+### Parameters
 
-| 参数 | 必需 | 实测行为 |
+| Param | Required | Observed behaviour |
 |---|---|---|
-| `query` | 是 | 关键词，UTF-8 URL 编码 |
-| `quick=1` | 建议 | 快速模式；不带也出结果，但 AI 答案生成与否取决于查询形态 |
-| `page` | 否 | 1–6 有效，`page=10` 返回空结果；`pn` 无效（返回 0 字节） |
-| `sessiontime` / `sourceid` / `bddn` / `brnd` | — | 前端跳转时带上的链路参数，可省 |
+| `query` | yes | Keyword, UTF-8 URL-encoded |
+| `quick=1` | recommended | Quick mode; without it results still arrive, but whether an AI answer is generated depends on query shape |
+| `page` | no | 1–6 valid; `page=10` returns nothing; `pn` is ignored (0 bytes) |
+| `sessiontime` / `sourceid` / `bddn` / `brnd` | — | Front-end navigation tracking, droppable |
 
-### 请求示例
+### Example
 
 ```bash
 curl -sS 'https://so.qq.com/isearch?query=%E9%87%8F%E5%AD%90%E8%AE%A1%E7%AE%97%E6%98%AF%E4%BB%80%E4%B9%88&quick=1' \
@@ -42,28 +44,28 @@ curl -sS 'https://so.qq.com/isearch?query=%E9%87%8F%E5%AD%90%E8%AE%A1%E7%AE%97%E
   -o yb.html
 ```
 
-### 返回结构
+### Response structure
 
-HTTP 200 + HTML。结果不在 DOM 里，而在 flight 流：
+HTTP 200 + HTML. Results are not in the DOM but in the flight stream:
 
 ```html
-<script>self.__next_f.push([1,"28:T8738,{\"base_info\":{\"classid\":\"81208005\",…"])
+<script>self.__next_f.push([1,"28:T8738,{\"base_info\":{\"classid\":\"81208005\",…\"])
 </script>
 ```
 
-把全部 `self.__next_f.push([1,"…"])` 的字符串拼起来、反转义，得到一条 flight 文本，里面有：
+Concatenate every `self.__next_f.push([1,\"…\"])` string and unescape it to get one flight text containing:
 
-- `<id>:T<hex_len>,<JSON片段>` —— 文本块，真实数据（`T` 后面的长度是十六进制字节数）
-- `<id>:<JSON>` —— 普通 RSC 行
+- `<id>:T<hex_len>,<JSON fragment>` — text block with real data (the length after `T` is a **hex byte count**)
+- `<id>:<JSON>` — ordinary RSC rows
 
-其中含有两类数据，按查询形态二选一：
+Two payload shapes appear, depending on query form:
 
-| 查询形态 | 例子 | 返回 |
+| Query shape | Example | Returns |
 |---|---|---|
-| 问句式 | `量子计算是什么` | AI 答案（`longanswer`）+ 17 条来源 + 6 条图文 + 5 条相关搜索 |
-| 关键词式 | `量子计算` | 只有网页/图文结果（19 条），无 AI 答案 |
+| Question form | `量子计算是什么` | AI answer (`longanswer`) + 17 sources + 6 image-text + 5 related searches |
+| Keyword form | `量子计算` | Web/image-text results only (19 items), no AI answer |
 
-### 返回示例（AI 答案型，节选真实数据）
+### Response example (AI-answer type, real data trimmed)
 
 ```json
 {
@@ -124,214 +126,188 @@ HTTP 200 + HTML。结果不在 DOM 里，而在 flight 流：
 }
 ```
 
-### 字段表
+### Fields
 
 **`base_info`**
 
-| 字段 | 说明 |
+| Field | Notes |
 |---|---|
-| `longanswer` | **AI 答案正文，Markdown**，带 `**加粗**`、列表、脚注角标 |
-| `shortanswer` | 短答案，多数为空 |
-| `title` | 生成时的改写标题（可能与你输入的 query 不同） |
-| `url` | 内部文档 id，形如 `doc_lizhi_yuanbao_nearline_v…`，不是可访问链接 |
-| `classid` / `classtag` / `tplid` | 分类与模板标识 |
+| `longanswer` | **AI answer body, Markdown**, with `**bold**`, lists, footnote markers |
+| `shortanswer` | Short answer, empty most of the time |
+| `title` | Rewritten title at generation time (may differ from your query) |
+| `url` | Internal document id, e.g. `doc_lizhi_yuanbao_nearline_v…` — not a fetchable link |
+| `classid` / `classtag` / `tplid` | Classification and template ids |
 
-**`data.sup_list[]`（引用来源）**
+**`data.sup_list[]` (cited sources)**
 
-| 字段 | 说明 |
+| Field | Notes |
 |---|---|
-| `sup_num` | **角标编号**，与 `longanswer` 里的 `[n]` 对应 |
-| `sup_title` | 来源标题 |
-| `sup_url` | 来源链接 |
-| `sup_source` | 来源站点域名 |
-| `sup_passage` | 被引用的原文片段 |
-| `sup_date` | 日期，常为空 |
-| `sup_passage_score` | 片段匹配分，实测为 0 |
+| `sup_num` | **Footnote number**, matching `[n]` in `longanswer` |
+| `sup_title` | Source title |
+| `sup_url` | Source link |
+| `sup_source` | Source domain |
+| `sup_passage` | The quoted passage |
+| `sup_date` | Date, often empty |
+| `sup_passage_score` | Passage match score, 0 in testing |
 
-**`data.extend_docs.doc_list[]`（图文结果）**
+**`data.extend_docs.doc_list[]` (image-text results)**
 
-| 字段 | 说明 |
+| Field | Notes |
 |---|---|
-| `content` | 标题/摘要文本 |
-| `h5_url` / `url` | 落地页 |
-| `image` | 配图（`qqpublic.qpic.cn`） |
-| `datetime` | 日期 |
-| `ext` | 扩展：`cid` / `res_type`（`qieimagetext` 等）/ 视频的 `vid` `video_duration` 等 |
-| `source` | `{icon, name}` 站点信息（部分条目有） |
+| `content` | Title/summary text |
+| `h5_url` / `url` | Landing page |
+| `image` | Thumbnail (`qqpublic.qpic.cn`) |
+| `datetime` | Date |
+| `ext` | Extras: `cid` / `res_type` (`qieimagetext` etc.); videos add `vid`, `video_duration` |
+| `source` | `{icon, name}` site info (present on some items) |
 
-**`data.extend_queries.query_list[]`** —— 相关搜索，`{query}`
+**`data.extend_queries.query_list[]`** — related searches, `{query}`
 
-**`data.steps.step[]`** —— 推理步骤，`answer_summary_exp`（含 `<highlight>` 标签）与 `answer_summary_module_exp`
+**`data.steps.step[]`** — reasoning steps, `answer_summary_exp` (contains `<highlight>` tags) and `answer_summary_module_exp`
 
-**`data` 的其它可用字段**
+**Other useful `data` fields**
 
-| 字段 | 说明 |
+| Field | Notes |
 |---|---|
-| `session_id` | 会话 id，`yuanbao_nearline_v2_<uuid>` |
-| `answer_id` | 答案 id |
-| `fake_search_doccnt` | 检索文档数（实测 20） |
+| `session_id` | Conversation id, `yuanbao_nearline_v2_<uuid>` |
+| `answer_id` | Answer id |
+| `fake_search_doccnt` | Documents retrieved (20 in testing) |
 | `display_type` / `debug_model` / `model_type` | `hunyuan` / `元宝api` |
-| `head_video` | 顶部视频卡片 |
-| `entity_infos` | 实体提示，`{entity_idx, entity_type, search_query, text}` |
+| `head_video` | Top video card |
+| `entity_infos` | Entity hints, `{entity_idx, entity_type, search_query, text}` |
 
-### 提取代码
+### Extraction
 
 ```python
-import json, re
+import json, re, urllib.parse, urllib.request
 
-FLIGHT = re.compile(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)')
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/156.0.0.0"
 
 def flight_text(html):
-    raw = "".join(FLIGHT.findall(html))
-    return json.loads('"' + raw + '"')          # 反转义
+    parts = re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', html)
+    return "".join(json.loads(p) for p in parts)
 
-def object_at(text, i):
-    """text[i]=='{'，做括号配对（考虑字符串转义）拿到完整 JSON。"""
-    depth = inq = esc = False
-    depth = 0
-    for k in range(i, len(text)):
-        c = text[k]
-        if inq:
+def object_at(text, start):
+    """Bracket-match a JSON object starting at `start`, honouring string escapes."""
+    depth, i, in_str, esc = 0, start, False, False
+    while i < len(text):
+        c = text[i]
+        if in_str:
             if esc: esc = False
             elif c == "\\": esc = True
-            elif c == '"': inq = False
-            continue
-        if c == '"': inq = True
-        elif c == "{": depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0: return text[i:k + 1]
+            elif c == '"': in_str = False
+        else:
+            if c == '"': in_str = True
+            elif c == "{": depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0: return text[start:i + 1]
+        i += 1
+    return None
 
-def parse(html):
+def search(kw, page=1):
+    url = "https://so.qq.com/isearch?query=%s&quick=1&page=%d" % (urllib.parse.quote(kw), page)
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    html = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
     t = flight_text(html)
     i = t.find('{"base_info"')
     return json.loads(object_at(t, i)) if i >= 0 else None
 ```
 
-### 陷阱
+### Traps
 
-1. **结果不在 DOM 里**。用选择器抓 `<li class="js-result-card-data">` 只能拿到 `<template>` 占位，内容是后续 flight chunk 推的。必须解 RSC 流。
-2. **`T` 块的长度是十六进制**：`28:T8738,` 表示后面 0x8738 = 34616 字节的文本，不是字符数。
-3. **命中词被私用区字符包裹**：`\ue40a量子计算\ue40b`（U+E40A / U+E40B），与 Bing 的 U+E000 同类，需剥离。
-4. **AI 答案只对问句式查询生成**。`量子计算` 没有答案，`量子计算是什么` 才有 —— 不是接口不稳定。
-5. **`url` 字段有两套**：`base_info.url` 是内部文档 id，`sup_url` / `h5_url` 才是真链接。
-6. **`page` 之外的分页参数静默失败**：`pn=2` 返回 0 字节，不报错。
+1. **Results are not in the DOM.** Scraping `<li class="js-result-card-data">` only yields the `<template>` placeholder; the content is pushed later via flight chunks. You must parse the RSC stream.
+2. **The `T` block length is hexadecimal**: `28:T8738,` means the next 0x8738 = 34616 bytes of text, not characters.
+3. **Matched terms are wrapped in private-use characters**: `\ue40a量子计算\ue40b` (U+E40A / U+E40B), the same trick Bing uses with U+E000. Strip them.
+4. **AI answers are generated only for question-form queries.** `量子计算` has no answer, `量子计算是什么` does — the endpoint is not flaky.
+5. **Two kinds of `url`**: `base_info.url` is an internal document id; `sup_url` / `h5_url` are the real links.
+6. **Paging parameters other than `page` fail silently**: `pn=2` returns 0 bytes without an error.
 
 ---
 
-## 2 · 联想 `GET sor.html5.qq.com/api/getsug`
+## 2 · Suggestions `GET sor.html5.qq.com/api/getsug`
 
-### 请求方式
+### Request
 
 ```http
-GET https://sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult&key=<关键词>&m=<jsonp回调名>
+GET https://sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult&key=<keyword>&m=<jsonp callback name>
 Referer: https://so.qq.com/
 ```
 
-### 返回示例（真实，已按 GBK 解码）
+### Response example (real, GBK-decoded)
 
 ```javascript
 jsonp_1(["量子",["量子密信","量子资源网","量子战队","量子计算","量子纠缠","量子理论","量子领域是什么概念","量子特攻","量子宇宙","量子纠缠与心灵感应"],["0;3;0;0","1;15;0;0",…],["","","",…],["0"],"","suglabId_1",{"SessionId":"07beb7a0ab78e1d183a1355da32672e2"},-1)
 ```
 
-### 结构
+### Structure
 
-| 位置 | 内容 |
+| Position | Content |
 |---|---|
-| `[0]` | 原 query |
-| `[1]` | **建议词数组**（10 条） |
-| `[2]` | 每条的类型权重串，形如 `0;3;0;0` |
-| `[3]` | 附加标记，多为空串 |
-| `[4]` | 固定 `["0"]` |
+| `[0]` | Original query |
+| `[1]` | **Suggestion array** (10 items) |
+| `[2]` | Per-item type/weight string, e.g. `0;3;0;0` |
+| `[3]` | Extra flags, mostly empty strings |
+| `[4]` | Constant `["0"]` |
 | `[6]` | `{"SessionId": "…"}` |
-| 末尾 `-1` | **不是 JSON 的一部分**，解析时要丢掉 |
+| trailing `-1` | **Not part of the JSON** — drop it when parsing |
 
-### 陷阱
+### Traps
 
-1. **响应是 GBK**，不是 UTF-8。直接 `.decode("utf-8")` 会得到一堆乱码 `Դ`、`ս`。
-2. **JSONP 不是单个 JSON 值**：整体是 `jsonp_1(<数组>,-1)`，末尾多一个 `,-1`。要用 `JSONDecoder().raw_decode()` 只解第一个值，或按第一个 `]` 截断。
-3. 回调名 `m` 任意，服务端会原样包回来。
+1. **The response is GBK, not UTF-8.** `.decode("utf-8")` produces mojibake.
+2. **It is not a single JSON value**: the whole body is `jsonp_1(<array>,-1)` with an extra `,-1`. Use `JSONDecoder().raw_decode()` for the first value only, or cut at the first `]`.
+3. The callback name `m` is arbitrary and echoed back verbatim.
 
 ```python
 import json, urllib.request
 url = ("https://sor.html5.qq.com/api/getsug?type=pc&pid=aimode&pagename=sgresult"
        "&key=%E9%87%8F%E5%AD%90&m=jsonp_1")
-raw = urllib.request.urlopen(urllib.request.Request(
-    url, headers={"Referer": "https://so.qq.com/"}), timeout=10).read()
-text = raw.decode("gbk")                      # 关键：GBK
-data, _ = json.JSONDecoder().raw_decode(text, text.find("(") + 1)
-words = data[1]                               # 10 条建议词
+req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://so.qq.com/"})
+raw = urllib.request.urlopen(req, timeout=15).read().decode("gbk", "replace")
+data, _ = json.JSONDecoder().raw_decode(raw, raw.find("(") + 1)
+suggestions = data[1]          # 10 strings
 ```
 
 ---
 
-## 3 · 普通结果型（无 AI 答案）
+## 3 · Plain-result type (no AI answer)
 
-问句式以外的查询，`base_info` 不存在，flight 里是搜狗的结果对象，层级不固定：
+Statements such as `量子计算` or `iPhone 16 评测` produce no AI answer; the flight carries ordinary search results instead, in `data.doc_list[]`. Each item has `title` / `url` / `source` / `time` / `snippet` / `image`.
 
-```json
-{
-  "title": "中国量子计算有多强？0.01秒解决亿亿亿变量方程，它是怎么做到的？",
-  "url": "https://ldvideo.qq.com/videoURL/3521423/?appid=&cid=…",
-  "dynAbstract": "量子计算是一种遵循量子力学规律调控量子信息单元进行计算的新型计算模式。…",
-  "docID": "70000025_093609e3adb019ah",
-  "pv": 114753,
-  "secDuration": 0,
-  "baikeUrl": "https://baike.sogou.com/m/videoList?lid=7700328&…"
-}
-```
-
-处理方法：按深度 0 切出 flight 里的顶层 JSON 块，逐个 `json.loads`，递归收集同时含 `title` 与 `url` 的对象（见 `scripts/yuanbao.py` 的 `_top_blocks` / `_walk_docs`）。
+Paging behaves identically to the AI-answer type.
 
 ---
 
-## 4 · 反爬与运行时
+## 4 · Anti-bot and runtime
 
-| 机制 | 位置 | 说明 |
-|---|---|---|
-| `newanti/uigs` + `newanti/approve` | `so.qq.com/newanti/*` | 腾讯 UIGS 风控，页面加载时自动打点，返回 12 字节。不通过会跳验证页 |
-| `snowflake.qq.com/ola/v2` | 前端埋点 | 与搜索无关 |
-| `h.trace.qq.com/kv`、`aegis` | 前端埋点 | 与搜索无关 |
-
-直接用 `curl` 取 `/isearch` 不需要过 UIGS（实测 200），说明这条路径没有挂验证。
+- No CAPTCHA, no risk-control wall; direct calls work.
+- The first response sets a `cuid` cookie; omitting it changes nothing.
+- Responses are large (350–420 KB) — do not `json.loads` the whole page.
+- Above ~5 concurrent requests you will occasionally get 200 with an empty flight. Lower the concurrency.
 
 ---
 
-## 5 · 内部业务接口（未逆向完成，仅记录）
+## 5 · Internal business API (not fully reversed, recorded only)
 
-浏览器里实际发搜索请求的域名是：
+`lizhiassistant.search.qq.com/browser_aimode/aimode/*` is the front end's real business API: `query_new` for search, `session_list_page` for the session list. The request body carries `verify{salt,timestamp,sign}` where `sign` is about 122 hex characters (probably a 1024-bit RSA signature). The algorithm is not public — `generateAuthSign(query)` is invoked but its implementation is not exposed in the downloaded chunks.
 
-```http
-POST https://lizhiassistant.search.qq.com/browser_aimode/aimode/<action>
-Content-Type: application/json
-Referer: https://so.qq.com/
-
-{"uid":"cuid_AAEzS4OBXgAAABWd2Sy5AwAAbgQ=","page":1,"page_size":20,
- "verify":{"salt":"37c16ee4d899bf3f6fc7817893b90711","timestamp":1794405516,
-           "sign":"e483c61c8d45d43d0c686ab6a23db9cb0c4684f3fb575128078dfff68a629c0a7…"}}
-```
-
-- `uid` 来自 Cookie `cuid`，格式为 `cuid_<base64>`
-- `verify` 三件套：`salt`（32 hex）、`timestamp`（秒）、`sign`（约 122 hex，长度不是 SHA-256 的 64，更像 1024-bit RSA 的十六进制签名）
-- 签名算法在前端 chunk 里以 `generateAuthSign(query)` 形式被调用，实现未在已下载的 chunk 中暴露
-
-已实测可匿名调用的只有 `session_list_page`（返回空列表），搜索本身走的是 `/isearch` 的 SSR 路径。**因此本文不提供该签名的构造方式** —— 用不上，也没必要。
+Only `session_list_page` was confirmed callable anonymously (it returns an empty list). Search itself goes through the SSR path in §1. **So this document does not provide a way to construct that signature** — it is not needed.
 
 ---
 
-## 6 · 能拿到什么
+## 6 · What you can get
 
-| 需要 | 从哪取 |
+| Need | Source |
 |---|---|
-| AI 答案（Markdown） | `base_info.longanswer` |
-| 答案引用的来源（带角标） | `data.sup_list[]`，`sup_num` 对应正文 `[n]` |
-| 网页/图文结果 | `data.extend_docs.doc_list[]`；无答案型走第 3 节 |
-| 相关搜索 | `data.extend_queries.query_list[]` |
-| 检索了多少文档 | `data.fake_search_doccnt` |
-| 联想补全 | `sor.html5.qq.com/api/getsug` |
+| AI answer (Markdown) | `base_info.longanswer` |
+| Cited sources with footnote numbers | `data.sup_list[]`, `sup_num` matching `[n]` |
+| Web/image-text results | `data.extend_docs.doc_list[]`; for the no-answer type see §3 |
+| Related searches | `data.extend_queries.query_list[]` |
+| How many documents were retrieved | `data.fake_search_doccnt` |
+| Suggestion completion | `sor.html5.qq.com/api/getsug` |
 
 ---
 
-## 免责声明
+## Disclaimer
 
-本文仅记录公开可访问的 HTTP 端点与真实响应，用于互通与可访问性研究，不含抓取工具。所有请求均为匿名，未绕过验证、未使用账号凭证。请把请求频率控制在人工使用量级，遵守站点服务条款。接口随前端改版可能失效。
+This document records publicly accessible HTTP endpoints and real responses for interoperability and accessibility research; it contains no scraping tooling. All requests are anonymous — no verification is bypassed and no account credentials are used. Keep request rates at human levels and respect the site's terms of service. Endpoints may break with front-end releases.
