@@ -1,5 +1,7 @@
 # search-engine-endpoints
 
+**English** · [简体中文](llms.zh-CN.md) · [繁體中文](llms.zh-TW.md) · [日本語](llms.ja.md)
+
 > Field-tested anonymous map of public HTTP endpoints across 12 search platforms: Bing / Baidu / 360 / Sogou / Shenma (general), Bilibili / Douyin (vertical), Metaso AI / Yuanbao / AnySearch (AI), Bocha AI (keyed), QingSearch (unreachable). Verified 2026-10-25 ~ 2026-11-13.
 
 Machine-readable full list (JSON, 12 engines / 42 endpoints / field tables / recipes): https://silverbullet-liang.github.io/search-engine-endpoints/api.json

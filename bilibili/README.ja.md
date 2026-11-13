@@ -95,9 +95,7 @@ videos = [x for x in r.json()["data"]["result"] if x["type"] == "video"]
         "pubdate": 1724338758,
         "pic": "//i2.hdslb.com/bfs/archive/a979056b1a32012cdd00d48fbc3732d253e30620.jpg",
         "arcurl": "http://www.bilibili.com/video/av113006243481679",
-        "description": "【视频配套籽料、开发环境搭建安装包教程…】
-
-本套教程从零开始讲解…",
+        "description": "【视频配套籽料、开发环境搭建安装包教程…】本套教程从零开始讲解…",
         "tag": "程序员,Python教程,Python入门零基础,计算机,编程语言",
         "typename": "计算机技术",
         "is_union_video": 0,
@@ -122,8 +120,7 @@ videos = [x for x in r.json()["data"]["result"] if x["type"] == "video"]
 | `pic` | string | **`//` 始まりのスキーマ相対 URL**（17/20 件）。使う前に `https:` を補う |
 | `play` / `video_review` / `favorites` / `like` | number | 再生数 / 弾幕数 / お気に入り / 高評価 |
 | `mid` | number | UP主の UID |
-| `description` | string | 概要。`
-` を含む。長いテキストは切り詰める |
+| `description` | string | 概要。`` を含む。長いテキストは切り詰める |
 | `tag` | string | カンマ区切りのタグ文字列。配列ではない |
 | `typename` | string | カテゴリ名 |
 | `is_union_video` | number | `0`/`1`。共同投稿かどうか（真偽値ではなく数値） |

@@ -95,9 +95,7 @@ videos = [x for x in r.json()["data"]["result"] if x["type"] == "video"]
         "pubdate": 1724338758,
         "pic": "//i2.hdslb.com/bfs/archive/a979056b1a32012cdd00d48fbc3732d253e30620.jpg",
         "arcurl": "http://www.bilibili.com/video/av113006243481679",
-        "description": "【视频配套籽料、开发环境搭建安装包教程…】
-
-本套教程从零开始讲解…",
+        "description": "【视频配套籽料、开发环境搭建安装包教程…】本套教程从零开始讲解…",
         "tag": "程序员,Python教程,Python入门零基础,计算机,编程语言",
         "typename": "计算机技术",
         "is_union_video": 0,
@@ -122,8 +120,7 @@ videos = [x for x in r.json()["data"]["result"] if x["type"] == "video"]
 | `pic` | string | **`//` 開頭的協定相對 URL**（17/20 筆），使用前補 `https:` |
 | `play` / `video_review` / `favorites` / `like` | number | 播放 / 彈幕 / 收藏 / 按讚 |
 | `mid` | number | UP 主 UID |
-| `description` | string | 簡介，含 `
-`，長文字需截斷 |
+| `description` | string | 簡介，含 ``，長文字需截斷 |
 | `tag` | string | 逗號分隔的標籤字串，不是陣列 |
 | `typename` | string | 分區名 |
 | `is_union_video` | number | `0`/`1`，是否共同投稿（是數字不是布林） |
