@@ -151,3 +151,17 @@ Disallow: /api-keys
 ## 6. 侵权处理
 
 若权利人认为本仓库内容侵犯其权利，请开 issue 说明具体文件与理由，维护者会在核实后删除相关内容。
+
+## 7. UAPI Pro Search 的 robots 口径
+
+`https://uapis.cn/robots.txt` 对 `User-agent: *` 声明 `Disallow: /api/`，文档页则允许抓取。本仓库把 `/api/v1/search/*` 记录为**显式调用的公开接口**，不用于抓取站点内容；集成时须遵守其公平使用政策与访客积分限制。原文关键段：
+
+```
+User-agent: *
+Allow: /
+Allow: /api/llms.txt
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /editor/
+Disallow: /console/
+```

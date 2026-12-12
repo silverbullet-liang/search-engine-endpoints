@@ -32,7 +32,7 @@ SUFFIX = {"en": "README.md", "zh-CN": "README.zh-CN.md",
 GROUPS = [
     ("general", ["bing", "baidu", "360", "sogou"]),
     ("vertical", ["shenma", "bilibili", "douyin"]),
-    ("ai", ["metaso", "yuanbao", "anysearch"]),
+    ("ai", ["metaso", "yuanbao", "anysearch", "uapis"]),
     ("keyed", ["bocha", "qingsearch"]),
     ("edu", ["smartedu"]),
 ]
@@ -91,7 +91,7 @@ UI = {
 TITLE = {
     "bing": "Bing", "baidu": "Baidu", "360": "360 Search", "sogou": "Sogou",
     "shenma": "Shenma", "bilibili": "Bilibili", "douyin": "Douyin",
-    "metaso": "Metaso AI", "yuanbao": "Yuanbao", "anysearch": "AnySearch",
+    "metaso": "Metaso AI", "yuanbao": "Yuanbao", "anysearch": "AnySearch", "uapis": "UAPI Pro",
     "bocha": "Bocha AI", "qingsearch": "QingSearch", "smartedu": "SmartEdu",
 }
 

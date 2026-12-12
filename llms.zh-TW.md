@@ -70,6 +70,8 @@
 ## 文件結構
 
 - 互動式瀏覽：https://silverbullet-liang.github.io/search-engine-endpoints/
-- 每引擎一目錄：`bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/`
+- 每引擎一目錄：`bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/ uapis/`
 - 每份文件四種語言：`README.md`（英文）、`.zh-CN.md`、`.zh-TW.md`、`.ja.md`
 - 倉庫：https://github.com/silverbullet-liang/search-engine-endpoints
+
+- UAPI 的 `limit` 只在 metadata 回顯、實際不生效：limit=2/3/5 都回 25 筆，需客戶端自行截取；`fetch_full` 耗時 6.6 秒

@@ -1,7 +1,7 @@
 {
   "name": "search-engine-endpoints",
   "description": "搜索引擎公开 HTTP 接口的实测清单，供程序与 LLM 直接消费。available=false 表示匿名不可用，reason 说明原因；endpoints 为空表示主机不可达、未取得任何接口。",
-  "updated": "2026-11-13",
+  "updated": "2026-12-12",
   "environment": {
     "region": "中国大陆",
     "client": "curl 8.14.1 + Chrome 156 headless",
@@ -949,6 +949,69 @@
       "docs": "qingsearch/",
       "note": "未取得任何接口：主机 207.56.162.56（AS54801 Zillion Network，香港）从中国大陆出口 TCP 80/443/8080/8443/3000 全部超时，TLS 无握手，第三方抓取服务同样失败。endpoints 为空是结论，不是遗漏。",
       "endpoints": []
+    },
+    {
+      "id": "uapis",
+      "name": "UAPI Pro Search",
+      "endpoints": [
+        {
+          "id": "uapis.search",
+          "purpose": "AI 聚合网页搜索（多源合并 + 去重 + 重排）",
+          "available": true,
+          "method": "POST",
+          "url": "https://uapis.cn/api/v1/search/aggregate",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "params": {
+            "query": "必填，中英文；空串返回 400",
+            "site": "限定站点，不写 site: 前缀",
+            "filetype": "pdf/doc/docx/ppt/pptx/xls/xlsx/txt，不写 filetype: 前缀",
+            "fetch_full": "是否抓完整正文，实测 6.6s",
+            "sort": "relevance | date",
+            "time_range": "week 等，实测回显生效",
+            "limit": "文档称默认 10 上限 100；实测被忽略，固定 25",
+            "page": "配置接口声明默认 1",
+            "timeout_ms": "1000-20000，默认 20000"
+          },
+          "returns": "JSON：{query,total_results,results[],sources[],process_time_ms,metadata{}}",
+          "batch": 25,
+          "paging": "page 回显但 limit 不生效，客户端自行截取",
+          "fields": {
+            "total_results": "本次聚合条数，等于 len(results)",
+            "results[].score": "重排后 0-1 综合分",
+            "results[].position": "原始排名，聚合后顺序未必一致",
+            "results[].publish_time": "ISO 8601，部分结果无此字段",
+            "sources[].status": "本次该源调用状态",
+            "metadata.dedupe_removed": "去重移除条数",
+            "metadata.rerank_applied": "是否重排",
+            "metadata.content_fetched": "fetch_full 实际抓取条数"
+          },
+          "caveats": [
+            "limit 回显但不生效：limit=3 仍回 25 条",
+            "fetch_full 显著变慢（1-2s → 6.6s）",
+            "访客积分有限，429 需退避",
+            "robots.txt 对 * 禁止 /api/；本仓库按显式 API 调用记录，不用于站点爬取"
+          ]
+        },
+        {
+          "id": "uapis.engines",
+          "purpose": "搜索引擎配置（参数默认值与能力清单）",
+          "available": true,
+          "method": "GET",
+          "url": "https://uapis.cn/api/v1/search/engines",
+          "returns": "JSON：{engine{name,display_name,version,features,available},limits{default,max},supported_parameters[]}",
+          "fields": {
+            "engine.version": "实测 2.2（文档示例写 2.0）",
+            "limits.default": 10,
+            "limits.max": 100,
+            "supported_parameters": "含 timeout_ms 1000-20000、sort relevance|date"
+          },
+          "caveats": [
+            "limits 为声明值，与 search 端点实测行为不完全一致"
+          ]
+        }
+      ]
     }
   ],
   "recipes": [

@@ -1,5 +1,8 @@
 # search-engine-endpoints
 
+追加：**UAPI Pro Search**（[uapis/](uapis/README.md)）。複数ソースをサーバ側で統合し重複排除と再ランクを行う AI 検索。匿名・キー不要。中文クエリは通常の中国語 Web 結果を返す。`limit` はエコーされるが効かず、実測では 25 件固定。
+
+
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語**
 
 13 のプラットフォームの公開 HTTP エンドポイントを実測した記録です。**Bing / Baidu / 360 / Sogou**（汎用検索）+ **Bilibili / Douyin / Shenma**（垂直）+ **Metaso AI / Yuanbao / AnySearch**（AI 検索）+ **Bocha AI**（キー必須、匿名経路なし）+ **QingSearch**（ホスト到達不可、否定結果として記録）+ **SmartEdu**（中国国家小中高教材プラットフォーム）。それぞれについて、使えるかどうか、正しい呼び方、フィールドの実際の値までを書いています。

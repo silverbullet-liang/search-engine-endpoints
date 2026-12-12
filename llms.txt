@@ -70,6 +70,8 @@ Machine-readable full list (JSON, 12 engines / 42 endpoints / field tables / rec
 ## Documentation structure
 
 - Browse: https://silverbullet-liang.github.io/search-engine-endpoints/
-- One directory per engine: `bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/`
+- One directory per engine: `bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/ uapis/`
 - Every document in four languages: `README.md` (English), `.zh-CN.md`, `.zh-TW.md`, `.ja.md`
 - Repository: https://github.com/silverbullet-liang/search-engine-endpoints
+
+- UAPI `limit` is echoed in metadata but ignored: 25 items regardless of limit=2/3/5; slice client-side; fetch_full takes 6.6s

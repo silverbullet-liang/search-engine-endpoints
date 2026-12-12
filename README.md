@@ -1,8 +1,11 @@
 # search-engine-endpoints
 
+New: **UAPI Pro Search** ([uapis/](uapis/README.md)) — server-side multi-source aggregation with dedupe and reranking, anonymous and key-free. Chinese queries return normal Chinese web results; `limit` is echoed but ignored (25 items in practice).
+
+
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-Field-tested records of public HTTP endpoints across thirteen platforms: **Bing / Baidu / 360 / Sogou** (general web search) + **Bilibili / Douyin / Shenma** (vertical) + **Metaso AI / Yuanbao / AnySearch** (AI search) + **Bocha AI** (keyed API, no anonymous path) + **QingSearch** (host unreachable — recorded as a negative result) + **SmartEdu** (China's national K-12 textbook platform). For each one: whether it works, how to call it correctly, and what the field values actually are.
+Field-tested records of public HTTP endpoints across fourteen platforms: **Bing / Baidu / 360 / Sogou** (general web search) + **Bilibili / Douyin / Shenma** (vertical) + **Metaso AI / Yuanbao / AnySearch** (AI search) + **Bocha AI** (keyed API, no anonymous path) + **QingSearch** (host unreachable — recorded as a negative result) + **SmartEdu** (China's national K-12 textbook platform). For each one: whether it works, how to call it correctly, and what the field values actually are.
 
 **Browse online: https://silverbullet-liang.github.io/search-engine-endpoints/** — everything is also a single-file documentation site with parameter tables, headers, request examples and response samples.
 

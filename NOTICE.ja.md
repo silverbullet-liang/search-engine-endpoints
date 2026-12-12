@@ -151,3 +151,17 @@ Disallow: /api-keys
 ## 6. 削除依頼
 
 権利者が本リポジトリの内容について権利侵害を主張する場合は、対象ファイルと理由を明記して issue を作成してください。確認のうえ該当箇所を削除します。
+
+## 7. UAPI Pro Search の robots 方針
+
+`https://uapis.cn/robots.txt` は `User-agent: *` に対して `Disallow: /api/` を宣言し、ドキュメントページは許可している。本リポジトリでは `/api/v1/search/*` を**明示的に呼び出す API**として記録しており、サイトのクロールには用いない。利用者は fair use とゲスト枠の上限を順守すること。該当箇所：
+
+```
+User-agent: *
+Allow: /
+Allow: /api/llms.txt
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /editor/
+Disallow: /console/
+```

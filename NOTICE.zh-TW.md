@@ -151,3 +151,17 @@ Disallow: /api-keys
 ## 6. 侵權處理
 
 若權利人認為本倉庫內容侵犯其權利，請開 issue 說明具體檔案與理由，維護者會在核實後刪除相關內容。
+
+## 7. UAPI Pro Search 的 robots 口徑
+
+`https://uapis.cn/robots.txt` 對 `User-agent: *` 宣告 `Disallow: /api/`，文件頁則允許抓取。本倉庫將 `/api/v1/search/*` 記錄為**明確呼叫的公開介面**，不用於爬行網站內容；整合時須遵守其公平使用政策與訪客積分限制。原文關鍵段：
+
+```
+User-agent: *
+Allow: /
+Allow: /api/llms.txt
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /editor/
+Disallow: /console/
+```

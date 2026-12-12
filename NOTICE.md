@@ -151,3 +151,17 @@ These names are used **referentially** — to say what is being recorded. No log
 ## 6. Takedown
 
 If a rights holder believes content here infringes, open an issue naming the file and the reason. The maintainer will remove the material after verification.
+
+## 7. robots policy of UAPI Pro Search
+
+`https://uapis.cn/robots.txt` declares `Disallow: /api/` for `User-agent: *` while allowing documentation pages. This repository documents `/api/v1/search/*` as **explicitly called APIs**, not as a site crawl. Integrators must respect fair use and guest credit limits. Key excerpt:
+
+```
+User-agent: *
+Allow: /
+Allow: /api/llms.txt
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /editor/
+Disallow: /console/
+```

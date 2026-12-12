@@ -70,6 +70,8 @@
 ## ドキュメント構成
 
 - ブラウズ：https://silverbullet-liang.github.io/search-engine-endpoints/
-- エンジンごとに 1 ディレクトリ：`bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/`
+- エンジンごとに 1 ディレクトリ：`bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/ uapis/`
 - 各ドキュメントは 4 言語：`README.md`（英語）、`.zh-CN.md`、`.zh-TW.md`、`.ja.md`
 - リポジトリ：https://github.com/silverbullet-liang/search-engine-endpoints
+
+- UAPI の `limit` は metadata にエコーされるだけで効かない：limit=2/3/5 いずれも 25 件。呼び出し側で切り詰めること。`fetch_full` は 6.6 秒

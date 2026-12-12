@@ -67,9 +67,11 @@
 - AnySearch 的 `zone` 对中文查询不按地区过滤 —— 要测的是语料，不是参数
 - 博查错误体按面不同：消费站是 Spring 的 `{timestamp,status,error,message,path}`，开放 API 是 `{code,message,log_id}`
 
+- UAPI 的 `limit` 只在 metadata 回显、实际不生效：limit=2/3/5 都回 25 条，需客户端自行截取；`fetch_full` 耗时 6.6 秒
+
 ## 文档结构
 
 - 交互式浏览：https://silverbullet-liang.github.io/search-engine-endpoints/
-- 每引擎一目录：`bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/`
+- 每引擎一目录：`bing/ baidu/ 360/ sogou/ shenma/ bilibili/ douyin/ metaso/ yuanbao/ smartedu/ anysearch/ bocha/ qingsearch/ uapis/`
 - 每份文档四种语言：`README.md`（英文）、`.zh-CN.md`、`.zh-TW.md`、`.ja.md`
 - 仓库：https://github.com/silverbullet-liang/search-engine-endpoints
